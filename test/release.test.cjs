@@ -19,10 +19,11 @@ test('only exact stable vX.Y.0 tags X>=1 qualify; 0.x/patch/prerelease/build/lea
   assert.throws(() => decision('v1.1.0', '1.2.0'), /mismatch/);
   for (const [key, value] of [['enabled', false], ['rule', 'stable-major-tag-only'], ['allowSupersede', true], ['npmPublish', true], ['marketplacePublish', true], ['autoInstall', true], ['createTags', true], ['repository', 'other/repo']]) assert.throws(() => validatePolicy({ ...policy, [key]: value }), /approval/);
 });
-test('approved 0.12.1 Microsoft-style docs and workbench visual/motion upgrade keep GitHub tag policy and forbid unattended installation', () => {
-  assert.equal(require('../package.json').version, '0.12.1');
-  assert.equal(decision('v0.12.1', '0.12.1').publish, false);
-  assert.equal(decision(undefined, '0.12.1').publish, false);
+test('0.13.0 snapshot and Rust pilot release does not auto-publish or install', () => {
+  const { version } = require('../package.json');
+  assert.equal(version, '0.13.0');
+  assert.equal(decision(`v${version}`, version).publish, false);
+  assert.equal(decision(undefined, version).publish, false);
   for (const key of ['npmPublish', 'marketplacePublish', 'autoInstall', 'createTags']) assert.equal(policy[key], false);
 });
 test('immutable full SHA tag must be on main ancestry; no implicit tag creation', () => {
@@ -166,7 +167,8 @@ test('workflow gates both artifacts behind matrix checks and isolates write perm
   assert.equal((source.match(/contents: write/g) || []).length, 1); assert.match(source, /contents: read/); assert.match(source, /ubuntu-latest, windows-latest/); assert.match(source, /node-version: 22/);
   for (const command of ['npm ci', 'npm run check -- --full --ci', 'npm run build:distributions', 'node scripts/github-release.cjs']) assert.ok(source.includes(command));
   const full = require('../scripts/checks.cjs').commands(require('../scripts/check-plan.cjs').fromScope('full'));
-  assert.equal(full.filter(a => a.includes('--noEmit')).length, 2);
+  assert.deepEqual(full.filter(a => a.includes('--noEmit')).map(a => a[a.indexOf('--project') + 1]),
+    ['tsconfig.json', 'plugin/renderer/tsconfig.json', 'scripts/tsconfig.strict.json']);
   assert.ok(full.some(a => a[0] === '--test' && a.includes('test/release.test.cjs') && a.includes('test/distributions.test.cjs')));
   for (const file of ['scripts/check-behaviors.cjs', 'test/web-browser.cjs', 'test/workbench-browser.cjs', 'test/entry-browser.cjs']) assert.equal(full.filter(a => a[0] === file).length, 1);
   assert.doesNotMatch(source, /npm publish|submit_version|workflow_dispatch|--force/);

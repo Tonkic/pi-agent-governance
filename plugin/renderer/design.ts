@@ -5,7 +5,7 @@ function resetDesign() {
   designSnapshot = null;
   designSelection = 'baseline';
 }
-async function loadDesign(owner, current) {
+async function loadDesign(owner: number, current: () => boolean) {
   try {
     const data = await invoke('governance.design', { action: 'snapshot' });
     if (!current() || owner !== workspaceEpoch) return;
@@ -16,7 +16,6 @@ async function loadDesign(owner, current) {
     if (!current() || owner !== workspaceEpoch) return;
     designSnapshot = { error: e.message };
   }
-  if (current()) renderProjectGraph();
 }
 function selectedDesign() {
   if (designSelection === 'draft') return designSnapshot?.draft;
@@ -109,6 +108,7 @@ function updateDesignControls() {
   designElement('design-version').disabled = busy || (!designSnapshot?.history?.length && !designSnapshot?.draft);
 }
 designElement('show-design').addEventListener('click', () => {
+  if (graphView === 'design') return;
   graphView = 'design';
   renderProjectGraph();
 });

@@ -109,8 +109,12 @@ class Reader {
         });
     }
     async snapshot() {
-        const refData = await this.git(['for-each-ref', `--count=${limits.refs + 1}`, '--sort=refname',
-            '--format=%(refname)%00%(objectname)%00%(objecttype)%00%(*objectname)%00%(*objecttype)', 'refs/heads/', 'refs/remotes/', 'refs/tags/']);
+        const [refData, h, b] = await Promise.all([
+            this.git(['for-each-ref', `--count=${limits.refs + 1}`, '--sort=refname',
+                '--format=%(refname)%00%(objectname)%00%(objecttype)%00%(*objectname)%00%(*objecttype)', 'refs/heads/', 'refs/remotes/', 'refs/tags/']),
+            this.git(['rev-parse', '--is-shallow-repository', '--verify', '--quiet', 'HEAD'], { allowFailure: true }),
+            this.git(['symbolic-ref', '--quiet', 'HEAD'], { allowFailure: true })
+        ]);
         const rows = refData.text.trimEnd().split('\n').filter(Boolean);
         if (rows.length > limits.refs)
             fail('too-many-refs');
@@ -135,13 +139,16 @@ class Reader {
             }
             refs.push({ name, sha: target, kind: name.startsWith('refs/heads/') ? 'branch' : name.startsWith('refs/remotes/') ? 'remote' : 'tag' });
         }
-        const h = await this.git(['rev-parse', '--verify', 'HEAD'], { allowFailure: true });
-        const head = !h.failed && oid.test(h.text.trim()) ? h.text.trim() : null;
-        const b = await this.git(['symbolic-ref', '--quiet', 'HEAD'], { allowFailure: true });
+        // An unborn HEAD returns non-zero but still prints the shallow flag.
+        const metadata = h.text.trim().split(/\r?\n/);
+        if (!['true', 'false'].includes(metadata[0]) || (h.failed ? metadata.length !== 1 :
+            metadata.length !== 2 || !oid.test(metadata[1])))
+            fail('invalid-ref-metadata');
+        const head = h.failed ? null : metadata[1];
         const branch = b.failed ? null : b.text.replace(/\r?\n$/, '').replace(/^refs\/heads\//, '');
         if (branch && branch.length > limits.pathBytes)
             fail('invalid-ref-metadata');
-        const shallow = (await this.git(['rev-parse', '--is-shallow-repository'])).text.trim() === 'true';
+        const shallow = metadata[0] === 'true';
         let shallowBoundary = [];
         if (shallow) {
             const file = (await this.git(['rev-parse', '--path-format=absolute', '--git-path', 'shallow'])).text.replace(/\r?\n$/, '');
@@ -341,11 +348,14 @@ async function gitHistory(root, payload) {
         fail('stale-revision');
     let result;
     if (a.action === 'list') {
-        const ids = snapshot.starts.length ? (await reader.git(['rev-list', '--topo-order', `--skip=${a.offset}`, `--max-count=${a.limit + 1}`, ...snapshot.starts, '--'])).text.trim().split('\n').filter(Boolean) : [];
+        const [page, mainline] = await Promise.all([
+            snapshot.starts.length ? reader.git(['rev-list', '--topo-order', `--skip=${a.offset}`, `--max-count=${a.limit + 1}`, ...snapshot.starts, '--']) : null,
+            reader.mainline(snapshot)
+        ]);
+        const ids = page ? page.text.trim().split('\n').filter(Boolean) : [];
         if (ids.some(id => !oid.test(id)))
             fail('invalid-commit-metadata');
         const commits = await reader.commits(ids.slice(0, a.limit));
-        const mainline = await reader.mainline(snapshot);
         const more = ids.length > a.limit, next = a.offset + commits.length;
         result = { workspace, status: snapshot.starts.length ? 'ready' : 'empty', revision: snapshot.revision, head: snapshot.head,
             branch: snapshot.branch, shallow: snapshot.shallow, refs: snapshot.refs, commits, mainline, offset: a.offset,

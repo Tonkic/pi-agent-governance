@@ -1,5 +1,4 @@
 'use strict';
-// Populated only from the current workspace snapshot, never a plugin fallback.
 let graphNodes = {};
 let graphEdges = [];
 let graphSize = { width: 940, height: 440 };
@@ -44,37 +43,40 @@ function setGraphData(data) {
     const group = new Map();
     components.forEach((members, i) => members.forEach((id) => group.set(id, i)));
     const ranks = components.map(() => 0);
-    for (let pass = 0; pass < components.length; pass++) {
-        for (const edge of edges) {
-            const from = group.get(edge.from), to = group.get(edge.to);
-            if (from !== to)
-                ranks[to] = Math.max(ranks[to], ranks[from] + 1);
-        }
+    // Tarjan emits sinks first. Reverse order propagates longest paths in one pass.
+    for (let from = components.length - 1; from >= 0; from--) {
+        for (const id of components[from])
+            for (const next of adjacency.get(id)) {
+                const to = group.get(next);
+                if (from !== to)
+                    ranks[to] = Math.max(ranks[to], ranks[from] + 1);
+            }
     }
+    const incoming = new Map(ids.map(id => [id, []]));
+    for (const { from, to } of edges)
+        if (group.get(from) !== group.get(to))
+            incoming.get(to).push(from);
     const layers = [];
     ids.forEach((id) => {
         const rank = ranks[group.get(id)];
         (layers[rank] ||= []).push(id);
     });
     // Stable barycentric ordering brings related modules closer without shuffling ties.
-    layers.forEach((layer, rank) => {
-        if (!rank)
-            return;
-        const center = (id) => {
-            const parents = edges.filter((edge) => edge.to === id && ranks[group.get(edge.from)] < rank);
-            return parents.length
-                ? parents.reduce((sum, edge) => {
-                    const row = layers[ranks[group.get(edge.from)]];
-                    return sum + (row.indexOf(edge.from) + 0.5) / row.length;
-                }, 0) / parents.length
-                : 0.5;
-        };
-        layer.sort((a, b) => center(a) - center(b));
-    });
+    const positions = new Map();
+    for (const layer of layers) {
+        const centers = new Map();
+        for (const id of layer) {
+            const parents = incoming.get(id);
+            centers.set(id, parents.length ? parents.reduce((sum, p) => sum + positions.get(p), 0) / parents.length : 0.5);
+        }
+        layer.sort((a, b) => centers.get(a) - centers.get(b));
+        layer.forEach((id, i) => positions.set(id, (i + 0.5) / layer.length));
+    }
+    const byId = new Map(nodes.map(node => [node.id, node]));
     const width = Math.max(310, ...layers.map((layer) => layer.length * 300 + 10));
     layers.forEach((layer, rank) => layer.forEach((id, column) => {
         graphNodes[id] = {
-            ...nodes.find((node) => node.id === id),
+            ...byId.get(id),
             layer: rank,
             x: (width - layer.length * 300) / 2 + column * 300 + 45,
             y: 80 + rank * 210
@@ -146,4 +148,34 @@ function graphZoom(view, factor, x, y) {
     const scale = Math.max(0.05, Math.min(2, view.scale * factor));
     const ratio = scale / view.scale;
     return { scale, x: x - (x - view.x) * ratio, y: y - (y - view.y) * ratio };
+}
+// Pure topology: column zero is reserved for the first-parent chain.
+function historyLanes(commits, main) {
+    const pending = new Map(), occupied = new Set();
+    const columns = [];
+    let extent = 0;
+    function free() {
+        for (let i = 1; i <= 63; i++) {
+            const lane = Math.ceil(i / 2) * (i % 2 ? 1 : -1);
+            if (!occupied.has(lane))
+                return lane;
+        }
+        throw Error('Lane display limit');
+    }
+    for (const { sha, parents } of commits) {
+        const lane = main.has(sha) ? 0 : pending.get(sha) ?? free();
+        pending.delete(sha);
+        occupied.delete(lane);
+        columns.push(lane);
+        extent = Math.max(extent, Math.abs(lane));
+        parents.forEach((parent, index) => {
+            if (main.has(parent) || pending.has(parent))
+                return;
+            const next = index === 0 && lane !== 0 ? lane : free();
+            pending.set(parent, next);
+            occupied.add(next);
+            extent = Math.max(extent, Math.abs(next));
+        });
+    }
+    return { columns, pending, extent };
 }

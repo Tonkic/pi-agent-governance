@@ -41,6 +41,12 @@ npm run check -- --base BASE_FULL_SHA --head HEAD_FULL_SHA
 - **CI 分级**：`records`/`docs`/局部范围跑 Linux，公共改动跑 Linux + Windows，`--ci` 校验生成文件零差异。
 - **避免重复构建**：需要组合单元与浏览器检查时，直接运行一次 `npm run check -- --full`，勿串联 `npm test` 与 `test:browser`。
 
+## 性能与可选 Rust 对照
+
+- `npm run typecheck` 和 `full` 额外对 `workspace-store.ts`、`renderer/graph-model.ts` 执行严格检查；其余模块仍用原配置。
+- 源码变更后先运行 `npm run build`。在本地已提交历史的仓库运行 `npm run bench:reads`，记录状态、看板、文档和 Git 首次读取、20 次暖请求中位数/P95、Git 调用次数及 Node 进程峰值 RSS。基准不含浏览器绘制，不以跨机器绝对耗时判定成败。
+- 可选 `npm run test:rust`：需要支持 2021 edition 的 `rustc` 和系统链接器。在临时目录编译 `scripts/rust/history_lanes.rs`，用数字化拓扑对比真实首页与最多 5,000 条合成记录的列号、待接父线和最大宽度。比较进程内 TS 与含编码、进程启动和解码的 Rust 用时；不替代默认渲染器，不随包分发。
+
 ## 目录
 
 | 路径 | 职责与相关测试 |

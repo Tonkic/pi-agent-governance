@@ -1,5 +1,6 @@
 'use strict';
 Object.defineProperty(exports, "__esModule", { value: true });
+const workspace_store_1 = require("./workspace-store");
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const crypto = require('node:crypto');
@@ -61,59 +62,7 @@ function validateTask(a) {
             a[k].forEach((c) => requireText(c, k));
         }
 }
-class Governance {
-    root;
-    expected;
-    constructor(root) {
-        this.root = path.resolve(root);
-    }
-    async safe(rel) {
-        if (typeof rel !== 'string' ||
-            !rel ||
-            rel.includes('\\') ||
-            rel.includes(':') ||
-            path.isAbsolute(rel))
-            throw Error('Invalid relative path');
-        const parts = rel.split('/');
-        if (parts.some((p) => !p ||
-            p === '.' ||
-            p === '..' ||
-            /^(\.git|\.ssh|\.aws|\.env.*|node_modules|\.npmrc|\.netrc|.*\.(pem|key|p12|pfx))$/i.test(p)))
-            throw Error('Unsafe path');
-        let current = this.root;
-        for (const p of parts) {
-            current = path.join(current, p);
-            try {
-                if ((await fs.lstat(current)).isSymbolicLink())
-                    throw Error('Symlinks are not allowed');
-            }
-            catch (e) {
-                if (e.code !== 'ENOENT')
-                    throw e;
-            }
-        }
-        return current;
-    }
-    async read(rel) {
-        const file = await this.safe(rel);
-        if ((await fs.stat(file)).size > 1024 * 1024)
-            throw Error('File exceeds 1 MiB');
-        return fs.readFile(file, 'utf8');
-    }
-    async write(rel, text, exclusive = false) {
-        const file = await this.safe(rel);
-        await fs.mkdir(path.dirname(file), { recursive: true });
-        if (exclusive)
-            return fs.writeFile(file, text, { flag: 'wx' });
-        const temp = `${file}.${crypto.randomUUID()}.tmp`;
-        try {
-            await fs.writeFile(temp, text, { flag: 'wx' });
-            await fs.rename(temp, file);
-        }
-        finally {
-            await fs.rm(temp, { force: true });
-        }
-    }
+class Governance extends workspace_store_1.WorkspaceStore {
     async state() {
         const s = JSON.parse(await this.read('STATE.json'));
         if (s.version !== 1 || !['idle', 'working', 'verified', 'ready'].includes(s.status))
@@ -143,30 +92,6 @@ class Governance {
         await this.write('STATE.json', JSON.stringify(s, null, 2) + '\n');
         this.expected = await this.read('STATE.json');
         return s;
-    }
-    async locked(fn) {
-        const lock = await this.safe('.governance.lock');
-        const handle = await fs.open(lock, 'wx').catch((e) => {
-            if (e.code === 'EEXIST')
-                throw Error('Governance busy; if a process crashed, inspect then remove .governance.lock');
-            throw e;
-        });
-        try {
-            try {
-                this.expected = await this.read('STATE.json');
-            }
-            catch (e) {
-                if (e.code !== 'ENOENT')
-                    throw e;
-                this.expected = undefined;
-            }
-            return await fn();
-        }
-        finally {
-            this.expected = undefined;
-            await handle.close();
-            await fs.unlink(lock);
-        }
     }
     async init() {
         const templates = {

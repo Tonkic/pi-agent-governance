@@ -20,8 +20,6 @@ async function loadDesign(owner, current) {
             return;
         designSnapshot = { error: e.message };
     }
-    if (current())
-        renderProjectGraph();
 }
 function selectedDesign() {
     if (designSelection === 'draft')
@@ -95,6 +93,8 @@ function updateDesignControls() {
     designElement('design-version').disabled = busy || (!designSnapshot?.history?.length && !designSnapshot?.draft);
 }
 designElement('show-design').addEventListener('click', () => {
+    if (graphView === 'design')
+        return;
     graphView = 'design';
     renderProjectGraph();
 });

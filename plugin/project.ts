@@ -231,9 +231,9 @@ class ProjectData {
   }
   async run(a) {
     if (!['project_snapshot', 'architecture_sources', 'architecture_set', 'board_create', 'board_update', 'board_move'].includes(a.action)) throw Error('Unknown project action');
+    if (a.action === 'project_snapshot') return this.g.query(() => this.snapshot(a.checkSources === true));
+    if (a.action === 'architecture_sources') return this.g.query(() => this.sources(a.files));
     return this.g.locked(async () => {
-      if (a.action === 'project_snapshot') return this.snapshot(a.checkSources === true);
-      if (a.action === 'architecture_sources') return this.sources(a.files);
       const raws = [await this.raw(boardFile), await this.raw(architectureFile)];
       if (typeof a.expectedRevision !== 'string' || a.expectedRevision !== this.revision(raws))
         throw Error('Project data stale or workspace switched; refresh before writing');

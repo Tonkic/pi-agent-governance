@@ -226,10 +226,12 @@ function renderProjectGraph() {
   window.dispatchEvent(new CustomEvent('project-graph', { detail: graph }));
 }
 $('show-architecture').addEventListener('click', () => {
+  if (graphView === 'architecture') return;
   graphView = 'architecture';
   renderProjectGraph();
 });
 $('show-workflow').addEventListener('click', () => {
+  if (graphView === 'workflow') return;
   graphView = 'workflow';
   renderProjectGraph();
 });

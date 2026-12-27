@@ -121,6 +121,7 @@
         placeTooltip();
     }
     function reset() {
+        topology = undefined;
         generation++;
         listRequest++;
         detailRequest++;
@@ -172,26 +173,12 @@
         }
         return { ref, tip, commits: chain, truncated: false, label: ref ? shortRef(ref) : 'HEAD' };
     }
-    // Slot zero belongs exclusively to the actual first-parent chain. Pending parents own side slots.
+    let topology;
     function layout() {
-        const axis = mainline(data, commits), main = new Set(axis.commits), lanes = new Map(), nodes = [], known = new Map(commits.map(c => [c.sha, c]));
-        let extent = 0;
-        const free = () => { const used = new Set(lanes.values()); for (let i = 1; i <= 63; i++) {
-            const n = Math.ceil(i / 2) * (i % 2 ? 1 : -1);
-            if (!used.has(n))
-                return n;
-        } throw Error('Lane display limit'); };
-        for (let row = 0; row < commits.length; row++) {
-            const c = commits[row], lane = main.has(c.sha) ? 0 : lanes.get(c.sha) ?? free();
-            lanes.delete(c.sha);
-            for (let p = 0; p < c.parents.length; p++) {
-                const parent = c.parents[p];
-                if (!main.has(parent) && !lanes.has(parent))
-                    lanes.set(parent, p === 0 && lane !== 0 && !Array.from(lanes.values()).includes(lane) ? lane : free());
-            }
-            extent = Math.max(extent, Math.abs(lane), ...Array.from(lanes.values()).map(Math.abs));
-            nodes.push({ commit: c, row, lane });
-        }
+        const axis = mainline(data, commits), main = new Set(axis.commits);
+        const { columns, pending, extent } = historyLanes(commits, main);
+        const nodes = commits.map((commit, row) => ({ commit, row, lane: columns[row] }));
+        const known = new Map(commits.map(c => [c.sha, c]));
         const memberships = new Map();
         for (const ref of data.refs.filter(r => r.kind !== 'tag' && r.name !== axis.ref)) {
             const stack = [ref.sha], seen = new Set();
@@ -209,7 +196,7 @@
                 stack.push(...c.parents);
             }
         }
-        return { nodes, pending: lanes, extent, axis, main, memberships };
+        return { nodes, pending, extent, axis, main, memberships };
     }
     const laneColor = (lane) => lane === 0 ? 0 : 1 + ((Math.abs(lane) * 2 - (lane > 0 ? 2 : 1)) % 5);
     function renderGraph() {
@@ -233,7 +220,7 @@
         }
         let result;
         try {
-            result = layout();
+            result = topology ??= layout();
         }
         catch {
             laneLimited = true;
@@ -357,6 +344,7 @@
             }
             data = result;
             commits = combined;
+            topology = undefined;
             renderGraph();
         }
         catch {

@@ -76,6 +76,7 @@
     tooltip.hidden = false; node.setAttribute('aria-describedby', tooltip.id); placeTooltip();
   }
   function reset() {
+    topology = undefined;
     generation++; listRequest++; detailRequest++; diffRequest++; listLoading = detailLoading = diffLoading = attempted = false;
     hideTooltip(); if (detail.open) detail.close();
     data = null; commits = []; selected = origin = message = ''; centered = false; lastWidth = 0; details.clear(); patches.clear(); canvas.replaceChildren(); summary.replaceChildren(); legend.replaceChildren(); detailContent.replaceChildren(); ending.textContent = ''; scroll.scrollTop = scroll.scrollLeft = 0; controls();
@@ -97,22 +98,18 @@
     while (sha && !seen.has(sha) && chain.length < 5000) { chain.push(sha); seen.add(sha); sha = known.get(sha)?.parents[0]; }
     return { ref, tip, commits: chain, truncated: false, label: ref ? shortRef(ref) : 'HEAD' };
   }
-  // Slot zero belongs exclusively to the actual first-parent chain. Pending parents own side slots.
+  let topology: ReturnType<typeof layout> | undefined;
   function layout() {
-    const axis = mainline(data, commits), main = new Set<string>(axis.commits), lanes = new Map<string, number>(), nodes = [], known = new Map(commits.map(c => [c.sha, c]));
-    let extent = 0;
-    const free = () => { const used = new Set(lanes.values()); for (let i = 1; i <= 63; i++) { const n = Math.ceil(i / 2) * (i % 2 ? 1 : -1); if (!used.has(n)) return n; } throw Error('Lane display limit'); };
-    for (let row = 0; row < commits.length; row++) {
-      const c = commits[row], lane = main.has(c.sha) ? 0 : lanes.get(c.sha) ?? free(); lanes.delete(c.sha);
-      for (let p = 0; p < c.parents.length; p++) { const parent = c.parents[p]; if (!main.has(parent) && !lanes.has(parent)) lanes.set(parent, p === 0 && lane !== 0 && !Array.from(lanes.values()).includes(lane) ? lane : free()); }
-      extent = Math.max(extent, Math.abs(lane), ...Array.from(lanes.values()).map(Math.abs)); nodes.push({ commit: c, row, lane });
-    }
+    const axis = mainline(data, commits), main = new Set<string>(axis.commits);
+    const { columns, pending, extent } = historyLanes(commits, main);
+    const nodes = commits.map((commit, row) => ({ commit, row, lane: columns[row] }));
+    const known = new Map(commits.map(c => [c.sha, c]));
     const memberships = new Map<string, Set<string>>();
     for (const ref of data.refs.filter(r => r.kind !== 'tag' && r.name !== axis.ref)) {
       const stack = [ref.sha], seen = new Set<string>();
       while (stack.length) { const sha = stack.pop(); if (seen.has(sha) || main.has(sha)) continue; seen.add(sha); const c = known.get(sha); if (!c) continue; if (!memberships.has(sha)) memberships.set(sha, new Set()); memberships.get(sha).add(shortRef(ref.name)); stack.push(...c.parents); }
     }
-    return { nodes, pending: lanes, extent, axis, main, memberships };
+    return { nodes, pending, extent, axis, main, memberships };
   }
   const laneColor = (lane: number) => lane === 0 ? 0 : 1 + ((Math.abs(lane) * 2 - (lane > 0 ? 2 : 1)) % 5);
   function renderGraph() {
@@ -122,7 +119,7 @@
     if (data.shallow) summary.append(make('span', w().shallow, 'history-warning'));
     if (!commits.length) { canvas.style.minWidth = ''; canvas.append(make('div', data.status === 'not-repository' ? w().noRepo : w().empty, 'history-empty'), make('p', w().noRepoHint, 'muted')); ending.textContent = ''; controls(); return; }
     let result: ReturnType<typeof layout>;
-    try { result = layout(); } catch { laneLimited = true; canvas.append(make('p', w().limited, 'hint')); controls(); return; }
+    try { result = topology ??= layout(); } catch { laneLimited = true; canvas.append(make('p', w().limited, 'hint')); controls(); return; }
     const { nodes, pending, extent, axis, main, memberships } = result, step = 64;
     canvas.style.minWidth = `${Math.max(640, (extent * step + 280) * 2)}px`;
     const graphWidth = canvas.clientWidth, center = graphWidth / 2; lastWidth = graphWidth; canvas.dataset.axis = String(center); canvas.dataset.axisRef = axis.ref || 'HEAD';
@@ -174,7 +171,7 @@
       if (combined.some((c, index) => c.parents.some(parent => order.has(parent) && order.get(parent) <= index))) throw Error('Invalid topological order');
       mainline(result, combined);
       if (!append) { detailRequest++; diffRequest++; details.clear(); patches.clear(); selected = origin = ''; if (detail.open) detail.close(); detailContent.replaceChildren(); }
-      data = result; commits = combined; renderGraph();
+      data = result; commits = combined; topology = undefined; renderGraph();
     } catch { if (current(owner, project, gen) && request === listRequest) message = `${w().error} ${w().refreshHint}`; }
     finally { if (owns(owner, project, gen) && request === listRequest) { listLoading = false; controls(); } }
   }

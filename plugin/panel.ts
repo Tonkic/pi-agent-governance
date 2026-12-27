@@ -14,7 +14,7 @@ async function panelInvoke(root: string, channel: string, payload: any = {}) {
     const { workspace, ...request } = payload || {};
     return require('./git-history').gitHistory(root, request);
   }
-  if (channel === 'governance.behaviors') return g.locked(() => behaviorSnapshot(g));
+  if (channel === 'governance.behaviors') return g.query(() => behaviorSnapshot(g));
   if (channel === 'governance.design') {
     const { ArchitectureDesign } = require('./design');
     const design = new ArchitectureDesign(g);
@@ -27,7 +27,7 @@ async function panelInvoke(root: string, channel: string, payload: any = {}) {
     return design.run(args);
   }
   if (channel === 'governance.snapshot') {
-    return g.locked(async () => {
+    return g.query(async () => {
       const raw = g.expected;
       const state = raw === undefined ? null : await g.state();
       if (raw !== undefined && (await g.read('STATE.json')) !== raw)

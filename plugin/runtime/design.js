@@ -322,9 +322,9 @@ class ArchitectureDesign {
     }
     // Confirmation/discard are called by the confirmed panel whitelist, never registered Agent actions.
     async run(a) {
+        if (a.action === 'architecture_design_snapshot')
+            return this.g.query(() => this.snapshot());
         return this.g.locked(async () => {
-            if (a.action === 'architecture_design_snapshot')
-                return this.snapshot();
             const raw = await this.raw();
             if (typeof a.expectedRevision !== 'string' || a.expectedRevision !== this.revision(raw))
                 throw Error('Design stale or workspace switched; refresh');

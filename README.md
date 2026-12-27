@@ -2,7 +2,7 @@
 
 一个只读浏览器工作台，供 **Antigravity**、**PI-Desktop**、Codex、Claude Code 与 Pi 共用。在浏览器查看工作看板、项目架构、Git 和项目文档；在原 AI 会话里开发并同步维护文档。
 
-社区 ID：`io.github.tonkic.agent-governance` · 当前版本：**0.12.1**
+社区 ID：`io.github.tonkic.agent-governance` · 当前版本：**0.13.0**
 
 ## 快速上手
 

@@ -16,6 +16,30 @@ async function fixture(t) {
   const value = async (channel, payload) => { const response = await post(channel, payload); const result = await response.json(); assert.equal(response.status, 200, result.error); return result.result; };
   return { root, app, token, post, value, g: new Governance(root) };
 }
+test('concurrent HTTP and core reads share a workspace without 409 or stale state', async t => {
+  const f = await fixture(t);
+  await f.g.run({ action: 'init' });
+  const before = await f.g.run({ action: 'project_snapshot' });
+  const reads = await Promise.allSettled([
+    f.value('governance.project'), f.value('governance.project', { checkSources: true }),
+    f.value('governance.snapshot'), f.value('governance.design', { action: 'snapshot' }),
+    ...Array.from({ length: 4 }, () => f.g.run({ action: 'project_snapshot' }))
+  ]);
+  for (const read of reads) assert.equal(read.status, 'fulfilled', read.reason?.message);
+  for (const i of [0, 1, 4, 5, 6, 7]) assert.equal(reads[i].value.revision, before.revision);
+  assert.equal(reads[2].value.state.status, 'idle');
+  assert.equal(f.g.expected, undefined);
+  assert.ok(!(await fs.readdir(f.root)).includes('.governance.lock'));
+});
+test('a live external lock is not removed; failed reads do not poison later reads', async t => {
+  const f = await fixture(t), lock = path.join(f.root, '.governance.lock');
+  await fs.writeFile(lock, 'external');
+  await assert.rejects(f.g.run({ action: 'init' }), /busy/);
+  assert.equal((await f.post('governance.project')).status, 409);
+  assert.equal(await fs.readFile(lock, 'utf8'), 'external');
+  await fs.unlink(lock);
+  assert.equal((await f.value('governance.snapshot')).state, null);
+});
 test('console binds only an explicit existing non-linked directory and serves no workspace or secret assets', async t => {
   const f = await fixture(t);
   for (const workspace of ['', '.', path.join(f.root, 'missing')]) await assert.rejects(workspacePath(workspace));

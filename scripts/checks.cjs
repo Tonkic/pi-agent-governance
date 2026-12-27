@@ -17,6 +17,7 @@ function commands(plan) {
   if (plan.full) {
     const tsc = path.resolve(path.dirname(require.resolve('typescript/package.json')), require('typescript/package.json').bin.tsc);
     for (const config of ['tsconfig.json', 'plugin/renderer/tsconfig.json']) result.push([tsc, '--project', config, '--noEmit']);
+    result.push([tsc, '--project', 'scripts/tsconfig.strict.json', '--noEmit']);
   }
   result.push(['scripts/build.cjs']);
   if (plan.full || groups.includes('unit')) result.push(['--test', ...unitFiles]);

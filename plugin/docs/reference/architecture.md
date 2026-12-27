@@ -14,7 +14,9 @@
 | `entry-bridge.ts`、`entry/` | PI 启动器与右侧插件视图共用的轻量状态/打开入口页 | `entryBridge`、`entry.js` |
 | `workbench.ts` | 单服务所有权、串行打开、项目切换关闭与在途请求撤销 | `BrowserWorkbench` |
 | `browser.ts`、`browser-open.ts` | `127.0.0.1` HTTP 服务、只读 API/静态白名单、会话凭据与页面租约、系统浏览器打开器 | `startBrowserConsole`、`openBrowser` |
-| `tool.ts`、`core.ts` | 治理 schema、`STATE.json`、文档行数预算、验证指纹、归档与文件锁 | `Governance.run` |
+| `tool.ts`、`core.ts` | 治理 schema、`STATE.json`、文档行数预算、验证指纹与归档 | `Governance.run` |
+| `workspace-store.ts` | 安全路径、原子替换与跨进程独占锁。同进程同工作区的受锁快照按序读取；外部占锁时读取最多退避 6 次，写入仍立即拒绝冲突，不重放回调或清除外部锁 | `WorkspaceStore.query`、`locked` |
+| `renderer/graph-model.ts` | 按强连通分量逆序计算架构层级；Git 轨道与绘制分离，宽度变化复用拓扑，翻页、刷新或切换项目后重新计算 | `setGraphData`、`historyLanes` |
 | `panel.ts` | 面板通道分派与守卫；浏览器侧由 `browser.ts` 进一步收紧为纯只读白名单 | `panelInvoke` |
 | `project.ts`、`design.ts` | 三栏看板、源码指纹图与独立架构设计草案/ASCII 基线解析 | `ProjectData.run`、`ArchitectureDesign.run` |
 | `git.ts` | 受管分支/worktree、范围校验、提交审查、验证与协调集成 | `GitGovernance.run` |

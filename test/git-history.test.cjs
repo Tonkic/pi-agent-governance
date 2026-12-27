@@ -413,7 +413,8 @@ test('list batches 100 commit objects instead of launching one process per commi
   const original = child.execFile, calls = []; child.execFile = function (command, args, ...rest) { calls.push(args); return original.call(this, command, args, ...rest); };
   t.after(() => { child.execFile = original; });
   const result = await list(root); assert.equal(result.commits.length, 100); assert.equal(result.commits[0].subject, 'Commit 99 / 中文');
-  assert.ok(calls.length <= 16, `100-commit read launched ${calls.length} processes`);
+  assert.ok(calls.length <= 11, `100-commit read launched ${calls.length} processes`);
+  assert.equal(calls.filter(args => args.includes('for-each-ref')).length, 2, 'both revision guards run');
   assert.ok(calls.some(a => a.includes('--batch')), 'bounded object batch is used');
   assert.equal(result.mainline.ref, 'refs/heads/main'); assert.equal(result.mainline.tip, result.head);
   assert.deepEqual(result.mainline.commits, result.commits.map(c => c.sha)); assert.equal(result.mainline.truncated, false);
@@ -426,4 +427,18 @@ test('mainline uses actual main first-parent chain, not current branch or dates'
   const paged = await list(root, { limit: 1 }); assert.deepEqual(paged.mainline, result.mainline);
   git(root, ['branch', '-m', 'main', 'master']); assert.equal((await list(root)).mainline.ref, 'refs/heads/master');
   git(root, ['branch', '-D', 'master']); const fallback = await list(root); assert.equal(fallback.mainline.ref, null); assert.equal(fallback.mainline.tip, feature);
+});
+
+test('lane model preserves first-parent slots, pending edges, and the 64-column budget', () => {
+  const source = fs.readFileSync(path.resolve('build/plugin/renderer/graph-model.js'), 'utf8');
+  const lanes = require('node:vm').runInThisContext(`(() => { ${source}\nreturn historyLanes; })()`);
+  const main = new Set(['m', 'base']);
+  const rows = [{ sha: 'm', parents: ['base', 'a', 'b'] }, { sha: 'a', parents: ['c'] },
+    { sha: 'b', parents: ['c'] }, { sha: 'c', parents: ['base'] }, { sha: 'base', parents: [] }];
+  const page = lanes(rows.slice(0, 2), main);
+  assert.deepEqual([...page.pending], [['b', -1], ['c', 1]]);
+  assert.deepEqual(lanes(rows, main).columns, [0, 1, -1, 1, 0]);
+  const parents = Array.from({ length: 64 }, (_, i) => String(i));
+  assert.equal(lanes([{ sha: 'm', parents: parents.slice(1) }], main).extent, 32);
+  assert.throws(() => lanes([{ sha: 'm', parents }], main), /Lane display limit/);
 });

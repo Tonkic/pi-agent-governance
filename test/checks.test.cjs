@@ -72,6 +72,10 @@ test('full and browser commands build once and execute core browser only through
   }
   const full = commands(fromScope('full'));
   assert.deepEqual(full.find(a => a[0] === '--test').slice(1), unitFiles);
+  const discovered = fs.readdirSync(__dirname).filter(name => /\.test\.(ts|cjs)$/.test(name))
+    .map(name => name.endsWith('.ts') ? `build/test/${name.slice(0, -3)}.js` : `test/${name}`);
+  assert.deepEqual([...unitFiles].sort(), discovered.sort(), 'all unit tests must be scheduled exactly once');
+  assert.ok(full.some(args => args.includes('scripts/tsconfig.strict.json')));
   for (const file of ['test/web-browser.cjs', 'test/workbench-browser.cjs', 'test/entry-browser.cjs']) assert.equal(full.filter(a => a[0] === file).length, 1);
   const behavior = fs.readFileSync(path.join(__dirname, '../scripts/check-behaviors.cjs'), 'utf8');
   assert.match(behavior, /run\(path\.join\(root, 'test\/browser\.cjs'\)/);

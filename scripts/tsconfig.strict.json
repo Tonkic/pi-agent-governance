@@ -1,0 +1,6 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": { "strict": true, "noEmit": true },
+  "include": ["../plugin/workspace-store.ts", "../plugin/renderer/graph-model.ts"],
+  "exclude": []
+}
