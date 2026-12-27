@@ -1,5 +1,6 @@
 'use strict';
 Object.defineProperty(exports, "__esModule", { value: true });
+const governance_contract_1 = require("./governance-contract");
 module.exports = {
     name: 'governance',
     description: 'Repository governance: read status/README and resume approved work. ' +
@@ -18,33 +19,7 @@ module.exports = {
         properties: {
             action: {
                 type: 'string',
-                enum: [
-                    'init',
-                    'status',
-                    'start',
-                    'progress',
-                    'context',
-                    'route',
-                    'verify',
-                    'gate',
-                    'close',
-                    'git_status',
-                    'git_create',
-                    'git_diff',
-                    'git_commit',
-                    'git_verify',
-                    'git_integrate',
-                    'git_recover',
-                    'project_snapshot',
-                    'architecture_sources',
-                    'architecture_set',
-                    'architecture_design_snapshot',
-                    'architecture_design_begin',
-                    'architecture_design_save',
-                    'board_create',
-                    'board_update',
-                    'board_move'
-                ]
+                enum: Object.keys(governance_contract_1.targets)
             },
             expectedRevision: {
                 type: 'string',
@@ -148,7 +123,7 @@ module.exports = {
             current: { type: 'string' },
             next: { type: 'array', items: { type: 'string' } },
             blocked: { type: 'array', items: { type: 'string' } },
-            layer: { type: 'string', enum: ['docs', 'contract', 'notes', 'source'] },
+            layer: { type: 'string', enum: [...governance_contract_1.layers] },
             reason: { type: 'string' },
             files: { type: 'array', items: { type: 'string' } },
             passed: { type: 'boolean' },
@@ -170,8 +145,8 @@ module.exports = {
             },
             decisions: {
                 type: 'object',
-                required: ['behavior', 'contract', 'stableFact', 'pitfall', 'decision'],
-                properties: Object.fromEntries(['behavior', 'contract', 'stableFact', 'pitfall', 'decision'].map((k) => [
+                required: [...governance_contract_1.decisionKeys],
+                properties: Object.fromEntries(governance_contract_1.decisionKeys.map((k) => [
                     k,
                     {
                         type: 'object',

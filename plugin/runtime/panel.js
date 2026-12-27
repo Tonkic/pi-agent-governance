@@ -1,13 +1,10 @@
 'use strict';
 Object.defineProperty(exports, "__esModule", { value: true });
-const { Governance } = require('./core');
-const { createHash } = require('node:crypto');
+const core_1 = require("./core");
+const task_state_1 = require("./task-state");
 const { behaviorSnapshot } = require('./behaviors');
-const fingerprint = (g, raw) => createHash('sha256')
-    .update(JSON.stringify([g.root, raw ?? null]))
-    .digest('hex');
 async function panelInvoke(root, channel, payload = {}) {
-    const g = new Governance(root);
+    const g = new core_1.Governance(root);
     if (channel === 'governance.documents')
         return require('./documents').documents(root, payload);
     if (channel === 'governance.gitHistory') {
@@ -25,13 +22,14 @@ async function panelInvoke(root, channel, payload = {}) {
             return design.run({ action: 'architecture_design_snapshot' });
         if (payload.confirmed !== true)
             throw Error('请先确认设计操作 / Confirm design action');
-        const fields = { begin: ['reason'], confirm: ['expectedProposal', 'reviewer', 'conclusion'], discard: [] };
-        if (!Object.hasOwn(fields, payload.action))
-            throw Error('Design panel action not allowed');
-        const args = { action: 'architecture_design_' + payload.action, expectedRevision: payload.revision };
-        for (const key of fields[payload.action])
-            args[key] = payload[key];
-        return design.run(args);
+        const expectedRevision = payload.revision;
+        switch (payload.action) {
+            case 'begin': return design.run({ action: 'architecture_design_begin', expectedRevision, reason: payload.reason });
+            case 'confirm': return design.run({ action: 'architecture_design_confirm', expectedRevision,
+                expectedProposal: payload.expectedProposal, reviewer: payload.reviewer, conclusion: payload.conclusion });
+            case 'discard': return design.run({ action: 'architecture_design_discard', expectedRevision });
+            default: throw Error('Design panel action not allowed');
+        }
     }
     if (channel === 'governance.snapshot') {
         return g.query(async () => {
@@ -39,7 +37,7 @@ async function panelInvoke(root, channel, payload = {}) {
             const state = raw === undefined ? null : await g.state();
             if (raw !== undefined && (await g.read('STATE.json')) !== raw)
                 throw Error('状态读取期间发生变化，请刷新');
-            return { workspace: g.root, state, revision: fingerprint(g, raw) };
+            return { workspace: g.root, state, revision: (0, task_state_1.stateRevision)(g.root, raw) };
         });
     }
     if (channel === 'governance.git')
@@ -50,18 +48,15 @@ async function panelInvoke(root, channel, payload = {}) {
         if (payload.confirmed !== true)
             throw Error('请先确认写入');
         const input = payload.args || {};
-        const allowed = {
-            board_create: ['id', 'title', 'description', 'criteria', 'gitTaskId', 'architectureImpact'],
-            board_update: ['id', 'title', 'description', 'criteria', 'blocker', 'architectureImpact'],
-            board_move: ['id', 'stage', 'position']
-        };
-        if (!Object.hasOwn(allowed, input.action))
-            throw Error('Panel action not allowed');
-        const args = { action: input.action, expectedRevision: payload.revision };
-        for (const key of allowed[input.action])
-            if (input[key] !== undefined)
-                args[key] = input[key];
-        return g.run(args);
+        const expectedRevision = payload.revision;
+        switch (input.action) {
+            case 'board_create': return g.run({ action: 'board_create', expectedRevision, id: input.id, title: input.title,
+                description: input.description, criteria: input.criteria, gitTaskId: input.gitTaskId, architectureImpact: input.architectureImpact });
+            case 'board_update': return g.run({ action: 'board_update', expectedRevision, id: input.id, title: input.title,
+                description: input.description, criteria: input.criteria, blocker: input.blocker, architectureImpact: input.architectureImpact });
+            case 'board_move': return g.run({ action: 'board_move', expectedRevision, id: input.id, stage: input.stage, position: input.position });
+            default: throw Error('Panel action not allowed');
+        }
     }
     if (channel !== 'governance.mutate')
         throw Error('Unsupported panel channel');
@@ -70,17 +65,22 @@ async function panelInvoke(root, channel, payload = {}) {
     if (typeof payload.revision !== 'string' || !/^[a-f0-9]{64}$/.test(payload.revision))
         throw Error('请先刷新状态');
     const input = payload.args || {};
-    const fields = {
-        init: [],
-        start: ['id', 'goal', 'criteria', 'scope', 'constraints'],
-        progress: ['current', 'next', 'blocked']
-    };
-    if (!Object.hasOwn(fields, input.action))
-        throw Error('Panel action not allowed');
-    const args = { action: input.action, expectedState: payload.revision };
-    for (const key of fields[input.action])
-        if (input[key] !== undefined)
-            args[key] = input[key];
-    return g.run(args);
+    const expectedState = payload.revision;
+    let command;
+    switch (input.action) {
+        case 'init':
+            command = { action: 'init', expectedState };
+            break;
+        case 'start':
+            command = input.id === undefined ? { action: 'start', expectedState } :
+                { action: 'start', expectedState, id: input.id, goal: input.goal, criteria: input.criteria,
+                    scope: input.scope, constraints: input.constraints };
+            break;
+        case 'progress':
+            command = { action: 'progress', expectedState, current: input.current, next: input.next, blocked: input.blocked };
+            break;
+        default: throw Error('Panel action not allowed');
+    }
+    return g.run(command);
 }
 module.exports = { panelInvoke };

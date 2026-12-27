@@ -46,7 +46,7 @@ function createContextHelp(source, topic) {
             return;
         }
         closeContextHelp();
-        contextHelpActive = { trigger, source, pinned };
+        contextHelpActive = { trigger, source, pinned, x: window.scrollX, y: window.scrollY };
         trigger.setAttribute('aria-expanded', 'true');
         source.showPopover();
         const edge = 12, gap = 8, r = trigger.getBoundingClientRect(), box = source.getBoundingClientRect();
@@ -131,7 +131,11 @@ function initializeContextHelp() {
         }
     }, true);
     document.addEventListener('scroll', event => {
-        if (!contextHelpActive || !contextHelpActive.source.contains(event.target))
+        const active = contextHelpActive;
+        // A layout change can queue a document scroll event before keyboard focus opens help.
+        if (active && event.target === document && window.scrollX === active.x && window.scrollY === active.y)
+            return;
+        if (!active || !active.source.contains(event.target))
             closeContextHelp();
     }, true);
     document.addEventListener('close', closeContextHelp, true);

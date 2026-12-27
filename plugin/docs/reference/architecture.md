@@ -14,7 +14,9 @@
 | `entry-bridge.ts`、`entry/` | PI 启动器与右侧插件视图共用的轻量状态/打开入口页 | `entryBridge`、`entry.js` |
 | `workbench.ts` | 单服务所有权、串行打开、项目切换关闭与在途请求撤销 | `BrowserWorkbench` |
 | `browser.ts`、`browser-open.ts` | `127.0.0.1` HTTP 服务、只读 API/静态白名单、会话凭据与页面租约、系统浏览器打开器 | `startBrowserConsole`、`openBrowser` |
-| `tool.ts`、`core.ts` | 治理 schema、`STATE.json`、文档行数预算、验证指纹与归档 | `Governance.run` |
+| `governance-contract.ts`、`tool.ts` | 25 个公开动作的类型与分派表，工具 schema 共用动作、层级和知识类别。设计确认和丢弃不属于 Agent 工具 | `Command`、`targets` |
+| `task-state.ts` | 不访问磁盘的 v1 任务状态解析、启动与进度转换、验证失效、任务意图与工作区修订指纹 | `parseState`、`begin`、`progress` |
+| `core.ts` | 按契约分派命令，协调状态读写、文档预算、文件验证和归档 | `Governance.run` |
 | `workspace-store.ts` | 安全路径、原子替换与跨进程独占锁。同进程同工作区的受锁快照按序读取；外部占锁时读取最多退避 6 次，写入仍立即拒绝冲突，不重放回调或清除外部锁 | `WorkspaceStore.query`、`locked` |
 | `renderer/graph-model.ts` | 按强连通分量逆序计算架构层级；Git 轨道与绘制分离，宽度变化复用拓扑，翻页、刷新或切换项目后重新计算 | `setGraphData`、`historyLanes` |
 | `panel.ts` | 面板通道分派与守卫；浏览器侧由 `browser.ts` 进一步收紧为纯只读白名单 | `panelInvoke` |

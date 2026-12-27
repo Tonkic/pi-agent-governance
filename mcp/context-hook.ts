@@ -2,7 +2,7 @@
 // Read-only official command Hook adapter. Never starts an Agent or persists a session registry.
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
-const { Governance } = require('../plugin/core');
+import { Governance } from '../plugin/core';
 const MAX = 65536;
 async function stat(file: string) {
   try { return await fs.lstat(file); } catch (e: any) { if (e.code === 'ENOENT') return null; throw e; }

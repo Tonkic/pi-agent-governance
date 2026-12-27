@@ -1,6 +1,11 @@
 {
   "extends": "../tsconfig.json",
   "compilerOptions": { "strict": true, "noEmit": true },
-  "include": ["../plugin/workspace-store.ts", "../plugin/renderer/graph-model.ts"],
+  "include": [
+    "../test/command-types.ts",
+    "../plugin/panel.ts", "../mcp/context-hook.ts",
+    "../plugin/workspace-store.ts", "../plugin/renderer/graph-model.ts",
+    "../plugin/governance-contract.ts", "../plugin/task-state.ts", "../plugin/core.ts", "../plugin/tool.ts"
+  ],
   "exclude": []
 }

@@ -1,6 +1,6 @@
 'use strict';
 // Local explanatory copy only. No APIs, HTML parsing, persistence, or project writes.
-let contextHelpActive: { trigger: HTMLButtonElement; source: HTMLElement; pinned: boolean } = null;
+let contextHelpActive: { trigger: HTMLButtonElement; source: HTMLElement; pinned: boolean; x: number; y: number } | null = null;
 let contextHelpGeneration = 0, contextHelpSequence = 0, contextHelpWarmUntil = 0;
 function closeContextHelp() {
   contextHelpGeneration++;
@@ -30,7 +30,8 @@ function createContextHelp(source: HTMLElement, topic: () => string) {
     if (!trigger.isConnected || !trigger.getClientRects().length || trigger.closest('[hidden]')) return;
     if (contextHelpActive?.trigger === trigger) { contextHelpActive.pinned ||= pinned; return; }
     closeContextHelp();
-    contextHelpActive = { trigger, source, pinned }; trigger.setAttribute('aria-expanded', 'true');
+    contextHelpActive = { trigger, source, pinned, x: window.scrollX, y: window.scrollY };
+    trigger.setAttribute('aria-expanded', 'true');
     source.showPopover();
     const edge = 12, gap = 8, r = trigger.getBoundingClientRect(), box = source.getBoundingClientRect();
     const nav = innerWidth > 900 ? document.querySelector<HTMLElement>('.workspace-nav') : null;
@@ -87,7 +88,10 @@ function initializeContextHelp() {
     if (event.key === 'Escape') { const wasOpen = !!contextHelpActive; closeContextHelp(); if (wasOpen) { event.preventDefault(); event.stopPropagation(); } }
   }, true);
   document.addEventListener('scroll', event => {
-    if (!contextHelpActive || !contextHelpActive.source.contains(event.target as Node)) closeContextHelp();
+    const active = contextHelpActive;
+    // A layout change can queue a document scroll event before keyboard focus opens help.
+    if (active && event.target === document && window.scrollX === active.x && window.scrollY === active.y) return;
+    if (!active || !active.source.contains(event.target as Node)) closeContextHelp();
   }, true);
   document.addEventListener('close', closeContextHelp, true);
   window.addEventListener('resize', closeContextHelp);

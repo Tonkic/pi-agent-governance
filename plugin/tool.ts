@@ -1,4 +1,5 @@
 'use strict';
+import { decisionKeys, layers, targets } from './governance-contract';
 module.exports = {
   name: 'governance',
   description:
@@ -18,33 +19,7 @@ module.exports = {
     properties: {
       action: {
         type: 'string',
-        enum: [
-          'init',
-          'status',
-          'start',
-          'progress',
-          'context',
-          'route',
-          'verify',
-          'gate',
-          'close',
-          'git_status',
-          'git_create',
-          'git_diff',
-          'git_commit',
-          'git_verify',
-          'git_integrate',
-          'git_recover',
-          'project_snapshot',
-          'architecture_sources',
-          'architecture_set',
-          'architecture_design_snapshot',
-          'architecture_design_begin',
-          'architecture_design_save',
-          'board_create',
-          'board_update',
-          'board_move'
-        ]
+        enum: Object.keys(targets)
       },
       expectedRevision: {
         type: 'string',
@@ -150,7 +125,7 @@ module.exports = {
       current: { type: 'string' },
       next: { type: 'array', items: { type: 'string' } },
       blocked: { type: 'array', items: { type: 'string' } },
-      layer: { type: 'string', enum: ['docs', 'contract', 'notes', 'source'] },
+      layer: { type: 'string', enum: [...layers] },
       reason: { type: 'string' },
       files: { type: 'array', items: { type: 'string' } },
       passed: { type: 'boolean' },
@@ -172,9 +147,9 @@ module.exports = {
       },
       decisions: {
         type: 'object',
-        required: ['behavior', 'contract', 'stableFact', 'pitfall', 'decision'],
+        required: [...decisionKeys],
         properties: Object.fromEntries(
-          ['behavior', 'contract', 'stableFact', 'pitfall', 'decision'].map((k) => [
+          decisionKeys.map((k) => [
             k,
             {
               type: 'object',

@@ -1,93 +1,17 @@
 'use strict';
 import { WorkspaceStore } from './workspace-store';
-const fs = require('node:fs/promises');
-const path = require('node:path');
-const crypto = require('node:crypto');
-const hash = (text: string) => crypto.createHash('sha256').update(text).digest('hex');
-const layers = ['docs', 'contract', 'notes', 'source'];
-function requireText(value, name) {
-  if (typeof value !== 'string' || !value.trim() || value.length > 20000)
-    throw Error(`${name}: nonempty text required (max 20000)`);
-  return value;
-}
-function route(f: any = {}) {
-  const level =
-    f.research || f.architecture
-      ? 3
-      : f.interfaceChange || f.unknownCause || f.modules > 1 || f.files > 5
-        ? 2
-        : f.files > 1 || f.debugging
-          ? 1
-          : 0;
-  return {
-    complexity: level,
-    modelTier: ['small', 'medium', 'strong', 'strongest'][level],
-    contextLevel: ['docs', 'contract', 'notes', 'source'][level],
-    reviewRequired: level >= 2,
-    advisoryOnly: true
-  };
-}
-const intentHash = (s: any) =>
-  hash(
-    JSON.stringify([
-      s.task,
-      s.goal,
-      s.criteria,
-      s.scope,
-      s.constraints,
-      s.current,
-      s.next,
-      s.blocked,
-      s.followUp,
-      s.contextFiles
-    ])
-  );
-const idle = (followUp: any = null) => ({
-  version: 1,
-  task: null,
-  status: 'idle',
-  followUp: followUp || null,
-  current: followUp
-    ? 'Approved next task available; start it before working.'
-    : 'Waiting for human direction; do not invent work.'
-});
-function validateTask(a: any) {
-  if (!a || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(a.id || '')) throw Error('Invalid task id');
-  requireText(a.goal, 'goal');
-  if (!Array.isArray(a.criteria) || !a.criteria.length) throw Error('Acceptance criteria required');
-  a.criteria.forEach((c) => requireText(c, 'criterion'));
-  for (const k of ['scope', 'constraints'])
-    if (a[k] !== undefined) {
-      if (!Array.isArray(a[k])) throw Error(`${k} must be an array`);
-      a[k].forEach((c) => requireText(c, k));
-    }
-}
-class Governance extends WorkspaceStore {
-  async state(): Promise<any> {
-    const s = JSON.parse(await this.read('STATE.json'));
-    if (s.version !== 1 || !['idle', 'working', 'verified', 'ready'].includes(s.status))
-      throw Error('Invalid STATE schema');
-    if (
-      s.task !== null &&
-      (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(s.task || '') ||
-        s.change !== `changes/active/${s.task}` ||
-        !Array.isArray(s.criteria) ||
-        !Array.isArray(s.blocked) ||
-        !layers.includes(s.layer))
-    )
-      throw Error('Invalid task state');
-    if (s.followUp) validateTask(s.followUp);
-    if (s.task) {
-      validateTask({ ...s, id: s.task });
-      if (s.verification && s.verification.intentHash !== intentHash(s)) {
-        s.status = 'working';
-        delete s.verification;
-        delete s.gate;
-      }
-    }
-    return s;
+import * as fs from 'node:fs/promises';
+import * as path from 'node:path';
+import { targets, layers, decisionKeys, isStateCommand, type Command } from './governance-contract';
+import { parseState, begin, progress, idle, hash, intentHash, stateRevision, route, requireText, invalidate,
+  type ActiveState, type ProjectState, type SavedDecision } from './task-state';
+
+export { route };
+export class Governance extends WorkspaceStore {
+  async state(): Promise<ProjectState> {
+    return parseState(await this.read('STATE.json'));
   }
-  async save(s: any): Promise<any> {
+  async save<S extends ProjectState>(s: S): Promise<S> {
     if (this.expected !== undefined && (await this.read('STATE.json')) !== this.expected)
       throw Error('STATE changed externally; reload before retrying');
     await this.write('STATE.json', JSON.stringify(s, null, 2) + '\n');
@@ -116,14 +40,13 @@ class Governance extends WorkspaceStore {
         '# Project\n\n## Purpose\nDescribe what this project does.\n\n## Usage\nDescribe how to use it.\n',
       'STATE.json': JSON.stringify(idle(), null, 2) + '\n'
     };
-    const created = [],
-      preserved = [];
+    const created: string[] = [], preserved: string[] = [];
     for (const [p, text] of Object.entries(templates)) {
       try {
         await this.write(p, text, true);
         created.push(p);
       } catch (e) {
-        if (e.code !== 'EEXIST') throw e;
+        if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
         preserved.push(p);
       }
     }
@@ -134,40 +57,23 @@ class Governance extends WorkspaceStore {
         'If AGENTS.md already existed, manually merge the workflow from plugin documentation.'
     };
   }
-  async start(a) {
-    const s = await this.state();
-    if (s.task) throw Error('An active task already exists');
-    a = a.id ? a : { ...s.followUp, ...a };
-    validateTask(a);
-    const base = `changes/active/${a.id}`;
+  async start(a: Command<'start'>) {
+    const next = begin(await this.state(), a);
+    const base = next.change;
     try {
-      await fs.access(await this.safe(`changes/archive/${a.id}`));
+      await fs.access(await this.safe(`changes/archive/${next.task}`));
       throw Error('Task id already archived');
     } catch (e) {
-      if (e.code !== 'ENOENT') throw e;
+      if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
     }
     await fs.mkdir(path.dirname(await this.safe(base)), { recursive: true });
     await fs.mkdir(await this.safe(base));
-    return this.save({
-      version: 1,
-      task: a.id,
-      status: 'working',
-      goal: a.goal,
-      criteria: a.criteria,
-      scope: a.scope || [],
-      constraints: a.constraints || [],
-      current: a.goal,
-      next: [],
-      blocked: [],
-      followUp: s.followUp && s.followUp.id !== a.id ? s.followUp : null,
-      change: base,
-      layer: 'docs'
-    });
+    return this.save(next);
   }
-  async fingerprints(files) {
+  async fingerprints(files: string[]) {
     if (!Array.isArray(files) || !files.length || files.length > 100)
       throw Error('Provide 1–100 changed files');
-    const result = {};
+    const result: Record<string, string> = Object.create(null);
     for (const p of files) {
       // STATE changes during the workflow; it must not invalidate its own evidence.
       if (p === 'STATE.json' || p.startsWith('changes/'))
@@ -176,7 +82,7 @@ class Governance extends WorkspaceStore {
     }
     return result;
   }
-  async budgets(files) {
+  async budgets(files: string[]) {
     for (const p of files) {
       const max =
         p === 'AGENTS.md'
@@ -194,26 +100,16 @@ class Governance extends WorkspaceStore {
         throw Error(`${p} exceeds ${max} line budget`);
     }
   }
-  progress(a, s) {
-    requireText(a.current, 'current');
-    for (const key of ['next', 'blocked']) {
-      if (!Array.isArray(a[key])) throw Error(`${key} must be an array`);
-      a[key].forEach((x) => requireText(x, key));
-      s[key] = a[key];
-    }
-    s.current = a.current;
-    s.status = 'working';
-    delete s.verification;
-    delete s.gate;
-    return this.save(s);
+  progress(a: Command<'progress'>, s: ActiveState) {
+    return this.save(progress(s, a));
   }
-  async context(a, s) {
+  async context(a: Command<'context'>, s: ActiveState) {
     const index = layers.indexOf(a.layer);
     if (index < 0) throw Error('Unknown context layer');
     if (a.layer !== 'docs') requireText(a.reason, 'uncertainty reason');
     if (!Array.isArray(a.files) || !a.files.length || a.files.length > 10)
       throw Error('Provide 1–10 context files');
-    const contents = {};
+    const contents: Record<string, string> = Object.create(null);
     let size = 0;
     for (const p of a.files) {
       if (index < 2 && !(p.startsWith('docs/') || p === 'AGENTS.md' || p === 'README.md'))
@@ -223,12 +119,12 @@ class Governance extends WorkspaceStore {
       size += contents[p].length;
       if (size > 40000) throw Error('Context exceeds 40000 characters; narrow the selection');
     }
-    s.layer = a.layer;
-    s.contextFiles = [...new Set([...(s.contextFiles || []), ...a.files])];
-    await this.save(s);
-    return { state: s, contents };
+    const updated = { ...s, layer: a.layer, contextFiles: [...new Set([...(s.contextFiles || []), ...a.files])] };
+    const changed = updated.verification && updated.verification.intentHash !== intentHash(updated);
+    const state = await this.save(changed ? invalidate(updated) : updated);
+    return { state, contents };
   }
-  async verify(a, s) {
+  async verify(a: Command<'verify'>, s: ActiveState) {
     requireText(a.evidence, 'verification evidence');
     requireText(a.diffReview, 'diff review');
     if (
@@ -251,7 +147,7 @@ class Governance extends WorkspaceStore {
         await this.read(p);
         if (!files.includes(p)) files.push(p);
       } catch (e) {
-        if (e.code !== 'ENOENT') throw e;
+        if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
       }
     }
     if (!a.files?.length) throw Error('Provide changed files');
@@ -267,11 +163,11 @@ class Governance extends WorkspaceStore {
     delete s.gate;
     return this.save(s);
   }
-  async gate(a, s) {
+  async gate(a: Command<'gate'>, s: ActiveState) {
     if (s.status !== 'verified') throw Error('Verify before knowledge gate');
     requireText(a.delta, 'verified delta');
-    const decisions = {};
-    for (const key of ['behavior', 'contract', 'stableFact', 'pitfall', 'decision']) {
+    const decisions: Record<string, SavedDecision> = {};
+    for (const key of decisionKeys) {
       const d = a.decisions?.[key];
       if (!d || typeof d.changed !== 'boolean') throw Error(`Gate decision required: ${key}`);
       requireText(d.reason, `${key} reason`);
@@ -285,7 +181,7 @@ class Governance extends WorkspaceStore {
         const content = await this.read(d.path);
         requireText(content, 'knowledge document');
         await this.budgets([d.path]);
-        decisions[key] = { ...d, fingerprint: hash(content) };
+        decisions[key] = { ...d, changed: true, path: d.path, fingerprint: hash(content) };
       } else decisions[key] = { changed: false, reason: d.reason };
     }
     await this.write(`${s.change}/delta.md`, a.delta + '\n');
@@ -293,7 +189,7 @@ class Governance extends WorkspaceStore {
     s.status = 'ready';
     return this.save(s);
   }
-  async close(a, s) {
+  async close(a: Command<'close'>, s: ActiveState) {
     if (s.status === 'verified' && a.knowledge !== undefined) {
       requireText(a.knowledge, 'knowledge summary');
       s.gate = { decisions: {}, summary: a.knowledge };
@@ -310,16 +206,16 @@ class Governance extends WorkspaceStore {
         await fs.access(await this.safe(s.change));
         throw Error('Both active and archived task exist; inspect manually');
       } catch (e) {
-        if (e.code !== 'ENOENT') throw e;
+        if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
       }
       await this.save(idle(s.followUp));
       return { status: 'closed', archive: archived, recovered: true };
     } catch (e) {
-      if (e.code !== 'ENOENT') throw e;
+      if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
     }
     for (const [p, h] of Object.entries(s.verification.fingerprints))
       if (hash(await this.read(p)) !== h) throw Error(`Changed after verification: ${p}`);
-    for (const d of Object.values(s.gate.decisions) as any[])
+    for (const d of Object.values(s.gate.decisions))
       if (d.changed && hash(await this.read(d.path)) !== d.fingerprint)
         throw Error('Knowledge document changed after gate');
     if (s.gate.deltaHash && hash(await this.read(`${s.change}/delta.md`)) !== s.gate.deltaHash)
@@ -333,35 +229,33 @@ class Governance extends WorkspaceStore {
     await this.save(idle(s.followUp));
     return { status: 'closed', archive: dest };
   }
-  async run(a) {
-    if (!a || typeof a !== 'object') throw Error('Arguments required');
-    if (typeof a.action === 'string' && a.action.startsWith('git_'))
-      return new (require('./git').GitGovernance)(this.root).run(a);
-    if (['architecture_design_snapshot', 'architecture_design_begin', 'architecture_design_save'].includes(a.action))
-      return new (require('./design').ArchitectureDesign)(this).run(a);
-    if (
-      [
-        'project_snapshot',
-        'architecture_sources',
-        'architecture_set',
-        'board_create',
-        'board_update',
-        'board_move'
-      ].includes(a.action)
-    )
-      return new (require('./project').ProjectData)(this).run(a);
+  run(a: Command<'status'>): Promise<ProjectState>;
+  run(a: Command<'git_status'>): Promise<Record<string, unknown>>;
+  run(a: Command): Promise<unknown>;
+  async run(a: Command): Promise<unknown> {
+    if (!a || typeof a !== 'object' || Array.isArray(a)) throw Error('Arguments required');
+    if (!Object.hasOwn(a, 'action') || typeof a.action !== 'string' || !Object.hasOwn(targets, a.action))
+      throw Error('Unknown action');
+    if (!isStateCommand(a)) {
+      switch (targets[a.action]) {
+        case 'git': return new (require('./git').GitGovernance)(this.root).run(a);
+        case 'design': return new (require('./design').ArchitectureDesign)(this).run(a);
+        case 'project': return new (require('./project').ProjectData)(this).run(a);
+        default: throw Error('Unknown action');
+      }
+    }
     if (a.action === 'route') return route(a.features);
     if (a.action === 'status') return this.state();
     return this.locked(async () => {
       if (
         a.expectedState !== undefined &&
-        a.expectedState !== hash(JSON.stringify([this.root, this.expected ?? null]))
+        a.expectedState !== stateRevision(this.root, this.expected)
       )
         throw Error('页面状态已过期或工作区已切换，请刷新后重试');
       if (a.action === 'init') return this.init();
       if (a.action === 'start') return this.start(a);
       const s = await this.state();
-      if (!s.task) throw Error('No active task');
+      if (s.status === 'idle') throw Error('No active task');
       switch (a.action) {
         case 'progress':
           return this.progress(a, s);
@@ -379,4 +273,3 @@ class Governance extends WorkspaceStore {
     });
   }
 }
-module.exports = { Governance, route };

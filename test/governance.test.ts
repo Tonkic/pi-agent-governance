@@ -178,3 +178,60 @@ test('extracted actions share revision guards and release the lock on rejection'
   assert.equal(result.current, 'Reviewed');
   assert.equal(result.status, 'working');
 });
+
+test('shared command catalogue preserves the public v1 surface and rejects unknown routes before I/O', async t => {
+  const g = await fixture(t);
+  const { targets, layers, decisionKeys } = require('../plugin/governance-contract');
+  const { properties } = require('../plugin/tool').schema;
+  const actions = ['init', 'status', 'start', 'progress', 'context', 'route', 'verify', 'gate', 'close',
+    'git_status', 'git_create', 'git_diff', 'git_commit', 'git_verify', 'git_integrate', 'git_recover',
+    'project_snapshot', 'architecture_sources', 'architecture_set', 'architecture_design_snapshot',
+    'architecture_design_begin', 'architecture_design_save', 'board_create', 'board_update', 'board_move'];
+  assert.deepEqual(Object.keys(targets), actions);
+  assert.deepEqual(properties.action.enum, actions);
+  assert.deepEqual(properties.layer.enum, layers);
+  assert.deepEqual(properties.decisions.required, decisionKeys);
+  assert.equal(properties.expectedState, undefined);
+  await g.locked(async () => {
+    for (const action of ['architecture_design_confirm', 'architecture_design_discard', 'git_unknown', '__proto__', 'constructor'])
+      await assert.rejects(g.run({ action }), /Unknown action/);
+    await assert.rejects(g.run(Object.create({ action: 'status' })), /Unknown action/);
+  });
+});
+test('context changes invalidate verification and gate in the same response and persisted revision', async t => {
+  const g = await fixture(t);
+  await g.run(start);
+  const read = { action: 'context', layer: 'docs', files: ['docs/overview.md'] };
+  await g.run(read); await g.run(verify); await g.run(gate);
+  const same = await g.run(read);
+  assert.equal(same.state.status, 'ready');
+  const changed = await g.run({ ...read, files: ['docs/architecture.md'] });
+  assert.equal(changed.state.status, 'working');
+  assert.equal(changed.state.gate, undefined);
+  assert.equal(changed.state.verification, undefined);
+  assert.deepEqual(changed.state, JSON.parse(await g.read('STATE.json')));
+  await assert.rejects(g.run({ action: 'close' }), /gate required/);
+});
+test('task model preserves v1 intent order, unknown metadata and caller-owned snapshots', () => {
+  const { idle, begin, progress, parseState, intentHash } = require('../plugin/task-state');
+  const followUp = { id: 'queued', goal: 'Next', criteria: ['OK'] };
+  const active = { ...begin(idle(followUp), start), custom: { preserved: true } };
+  const expected = require('node:crypto').createHash('sha256').update(JSON.stringify([
+    start.id, start.goal, start.criteria, [], [], start.goal, [], [], followUp, null
+  ])).digest('hex');
+  assert.equal(intentHash(active), expected);
+  assert.deepEqual(parseState(JSON.stringify(active)), active);
+  const updated = progress(Object.freeze(active), { current: 'Next', next: [], blocked: [] });
+  assert.equal(updated.current, 'Next'); assert.equal(active.current, start.goal);
+  assert.deepEqual(updated.custom, active.custom); assert.deepEqual(updated.followUp, followUp);
+});
+test('inconsistent task/status pairs do not mutate state or start a follow-up', async t => {
+  const g = await fixture(t);
+  for (const record of [{ ...(await g.state()), status: 'working' },
+      { version: 1, task: start.id, status: 'idle', change: 'changes/active/feature-a' }]) {
+    const raw = JSON.stringify(record);
+    await g.write('STATE.json', raw);
+    await assert.rejects(g.run(start), /Invalid task state/);
+    assert.equal(await g.read('STATE.json'), raw);
+  }
+});

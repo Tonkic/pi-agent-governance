@@ -6,7 +6,9 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const root = path.resolve(__dirname, '..');
 test('compiled JavaScript is separated and runtime exactly matches compiler output', () => {
-  const sources = ['main', 'core', 'workspace-store', 'git', 'panel', 'project', 'tool', 'operations', 'behaviors', 'documents', 'design', 'browser', 'browser-open', 'workbench', 'workbench-tool', 'entry-bridge', 'git-history', 'collaboration', 'collaboration-program', 'collaboration-cli'];
+  const sources = ['main', 'operations', 'entry-bridge', ...require('../scripts/build-distributions.cjs').sharedModules];
+  assert.deepEqual([...sources].sort(), fs.readdirSync(path.join(root, 'plugin'))
+    .filter(name => name.endsWith('.ts')).map(name => name.slice(0, -3)).sort());
   const renderer = ['i18n', 'help', 'graph-model', 'graph', 'shell', 'panel', 'design', 'documents', 'git-history'];
   for (const file of [
     ...sources.map((f) => `${f}.js`),
