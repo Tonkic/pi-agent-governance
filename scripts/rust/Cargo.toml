@@ -1,0 +1,17 @@
+[package]
+name = "governance"
+version = "0.15.0-alpha.1"
+edition = "2021"
+publish = false
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["tokio", "http1"] }
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+getrandom = "0.3"
+serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.10"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "signal", "process", "io-util", "io-std", "sync"] }
+unicode-normalization = "0.1"
+
+[profile.release]
+strip = true

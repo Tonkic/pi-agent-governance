@@ -7,6 +7,8 @@ node_modules/
 
 # Disposable compiled tooling and tests; plugin/runtime is versioned for packaging.
 /build/
+/scripts/rust/target/
+/target/
 
 # Generated local behavior verification; re-run in each workspace, never publish.
 /.governance/behavior-evidence.json

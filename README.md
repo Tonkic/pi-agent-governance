@@ -4,6 +4,8 @@
 
 社区 ID：`io.github.tonkic.agent-governance` · 当前版本：**0.14.0**
 
+**Windows 原生预览版**：见 [Rust 云构建与下载](docs/ops/rust-cloud.md)。在 GitHub Actions 上编译，下载后核对提交和摘要即可运行；下文的 0.14.0 是兼容宿主版本。
+
 ## 快速上手
 
 1. **接入 Antigravity / CLI**：按 [MCP 与 Skill](docs/start/mcp.md) 将 `mcp/clients/antigravity.json` 合并到 `~/.gemini/config/mcp_config.json`。在对话中说“打开当前项目工作台”（自动调用 `governance_ui` 的 `open`）。
