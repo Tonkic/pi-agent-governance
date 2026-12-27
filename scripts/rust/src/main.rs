@@ -1,7 +1,9 @@
 #![forbid(unsafe_code)]
 mod actions;
+mod diagram;
 mod git;
 mod http;
+mod managed;
 mod project;
 mod protocol;
 mod store;
@@ -92,7 +94,7 @@ async fn main() -> Result<()> {
             }
             let input: Value = serde_json::from_str(&raw).map_err(|_| "invalid JSON")?;
             if args[2] == "--command" {
-                println!("{}", actions::invoke(&ws, &input)?);
+                println!("{}", actions::invoke(&ws, &input).await?);
                 return Ok(());
             }
             fields(&input, &["channel", "payload"])?;

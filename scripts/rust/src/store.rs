@@ -27,7 +27,7 @@ fn linked(m: &Metadata) -> bool {
     }
     m.is_symlink()
 }
-fn component(name: &str) -> bool {
+pub(crate) fn component(name: &str) -> bool {
     let lower = name.to_lowercase();
     let base = lower.split('.').next().unwrap_or_default();
     !name.is_empty() && name.trim() == name && !name.ends_with('.') && !name.starts_with('.') &&

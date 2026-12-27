@@ -9,6 +9,41 @@ const root = fs.realpathSync.native(path.resolve(__dirname, '..'));
 const options = { encoding: 'utf8', windowsHide: true, timeout: 30000, stdio: 'pipe', maxBuffer: 4194304 };
 const run = (workspace, mode, input) => cp.execFileSync(exe, ['--workspace', workspace, mode], { ...options, input });
 const call = (workspace, args) => JSON.parse(run(workspace, '--command', JSON.stringify(args)));
+async function managedGit() {
+  const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(process.env.PI_SCRATCH_DIR || os.tmpdir(), 'native-git-')));
+  const git = (base, ...args) => cp.execFileSync('git', ['-c','core.hooksPath=/dev/null', ...args], {...options,cwd:base}).trim();
+  const invoke = args => call(dir, args);
+  try {
+    git(dir,'init','-b','main'); git(dir,'config','user.name','Fixture'); git(dir,'config','user.email','fixture@example.invalid'); git(dir,'config','core.autocrlf','false');
+    fs.writeFileSync(path.join(dir,'a.txt'),'base\n'); git(dir,'add','a.txt'); git(dir,'commit','-m','base');
+    const base=git(dir,'rev-parse','HEAD');
+    const create=(id,extra={})=>invoke({action:'git_create',id,owner:id,role:'coordinator',criteria:['ok'],goal:'fixture',expectedHead:base,allowedPaths:['a.txt'],...extra});
+    assert.throws(()=>create('bad',{allowedPaths:['../outside']}));
+    const parent=create('parent'), worker=create('child',{parent:'parent',role:'worker'});
+    assert.throws(()=>create('overlap',{parent:'parent',role:'worker'}));
+    const file=path.join(worker.worktree,'a.txt');
+    const diff=id=>invoke({action:'git_diff',id});
+    const commit=(id,expectedDiff=diff(id).snapshot)=>invoke({action:'git_commit',id,expectedDiff,message:'fixture change'}).head;
+    fs.writeFileSync(file,'first\n');const stale=diff('child');fs.writeFileSync(file,'second\n');assert.throws(()=>commit('child',stale.snapshot));
+    const sourceHead=commit('child'); const integrate=expectedHead=>invoke({action:'git_integrate',id:'parent',source:'child',sourceHead,expectedHead});
+    assert.throws(()=>integrate(base));
+    invoke({action:'git_verify',id:'child',expectedHead:sourceHead,accepted:[true],passed:true,evidence:'isolated test',diffReview:'checked'});
+    const state=invoke({action:'git_status'});assert.equal(state.tasks.find(t=>t.id==='child').verificationValid,true);
+    const legacy=await new Governance(dir).run({action:'git_status'});
+    assert.equal(legacy.tasks.find(t=>t.id==='child').verificationValid,true,'Git registry compatibility');
+    const target=path.join(parent.worktree,'a.txt');fs.writeFileSync(target,'parent\n');const parentHead=commit('parent');
+    assert.equal(integrate(parentHead).ok,false);assert.match(fs.readFileSync(target,'utf8'),/<<<<<<</);
+    git(parent.worktree,'merge','--abort');assert.equal(invoke({action:'git_recover',id:'parent',expectedHead:parentHead}).merged,false);
+    assert.equal(integrate(parentHead).ok,false);fs.writeFileSync(target,'resolved\n');git(parent.worktree,'add','a.txt');commit('parent');
+    assert.equal(invoke({action:'git_status'}).tasks.find(t=>t.id==='child').status,'integrated');assert.equal(git(dir,'rev-parse','HEAD'),base);
+    const next=git(parent.worktree,'rev-parse','HEAD');const w=create('second',{parent:'parent',role:'worker',expectedHead:next});
+    fs.writeFileSync(path.join(w.worktree,'a.txt'),'merged\n');const change=commit('second');
+    invoke({action:'git_verify',id:'second',expectedHead:change,accepted:[true],passed:true,evidence:'isolated',diffReview:'checked'});
+    assert.ok(invoke({action:'git_integrate',id:'parent',source:'second',sourceHead:change,expectedHead:next}).head);
+    assert.equal(fs.readFileSync(target,'utf8'),'merged\n');assert.equal(git(dir,'rev-parse','HEAD'),base);
+    console.log('PASS native managed Git, stale diff, worker isolation, verification, integration, conflict recovery and legacy registry');
+  } finally {fs.rmSync(dir,{recursive:true,force:true,maxRetries:5});}
+}
 async function suite() {
   const version = cp.execFileSync(exe, ['--version'], options).trim();
   assert.ok(version.endsWith(' ' + process.env.GOVERNANCE_COMMIT));
@@ -29,6 +64,16 @@ async function suite() {
     assert.equal(current.board.items.length,1);
     assert.throws(() => task({action:'board_move',id:'one',stage:'done',position:0,expectedRevision:current.revision}));
     task({action:'board_move',id:'one',stage:'doing',position:0,expectedRevision:current.revision});
+    const fingerprints=task({action:'architecture_sources',files:['README.md']}).fingerprints;
+    const graph={title:'Native',source:'fixture',nodes:[{id:'engine',title:'模块',description:'Engine',files:['README.md']}],edges:[],fingerprints};
+    task({action:'architecture_set',expectedRevision:task({action:'project_snapshot'}).revision,graph});
+    const design=()=>task({action:'architecture_design_snapshot'});
+    task({action:'architecture_design_begin',expectedRevision:design().revision,reason:'fixture'});
+    const draft=design();const save={action:'architecture_design_save',expectedRevision:draft.revision,expectedDraft:draft.draft.draftId,proposal:{title:'Draft',nodes:graph.nodes,edges:[],document:'Intent'}};
+    assert.throws(()=>task({...save,expectedDraft:'stale'}));task(save);
+    const existing=new Governance(control);const original=await existing.run({action:'architecture_design_snapshot'});
+    assert.equal(original.error,null);assert.deepEqual(original.draft,design().draft);
+    assert.deepEqual((await existing.run({action:'project_snapshot'})).architecture.nodes,graph.nodes);
     fs.writeFileSync(path.join(control,'.governance.lock'),'external');
     assert.throws(() => task({action:'progress',current:'X',next:[],blocked:[]}));
     assert.equal(fs.readFileSync(path.join(control,'.governance.lock'),'utf8'),'external');
@@ -45,9 +90,16 @@ async function suite() {
   } finally {fs.rmSync(control,{recursive:true,force:true,maxRetries:3});}
   const rpc = [{method:'initialize',params:{protocolVersion:'2025-06-18'}},{method:'tools/list'},
     {method:'tools/call',params:{name:'governance',arguments:{action:'status'}}},
-    {method:'tools/call',params:{name:'governance',arguments:{action:'architecture_design_confirm'}}}];
+    {method:'tools/call',params:{name:'governance',arguments:{action:'architecture_design_confirm'}}},
+    {method:'resources/list'}, {method:'prompts/list'},
+    {method:'tools/call',params:{name:'governance_ui',arguments:{action:'open'}}},
+    {method:'tools/call',params:{name:'governance_ui',arguments:{action:'status'}}}];
   const result = run(root,'--mcp',rpc.map((r,i)=>JSON.stringify({jsonrpc:'2.0',id:i+1,...r})).join('\n')+'\n').trim().split('\n').map(row=>JSON.parse(row));
+  await managedGit();
   assert.equal(result[1].result.tools[0].name,'governance');assert.equal(JSON.parse(result[2].result.content[0].text).task,call(root,{action:'status'}).task);assert.ok(result[3].error);
+  assert.equal(result[4].result.resources.length,12); assert.equal(result[5].result.prompts.length,2);
+  assert.ok(result[6].error); assert.equal(JSON.parse(result[7].result.content[0].text).open,false);
+  assert.deepEqual(result[1].result.tools.map(t=>t.inputSchema),require('../plugin/manifest.json').contributes.agentTools.map(t=>t.schema));
   const child = cp.spawn(exe,['--workspace',root,'--serve'],{stdio:['ignore','pipe','pipe'],windowsHide:true});
   const timer = setTimeout(()=>child.kill(), 60000);
   try {

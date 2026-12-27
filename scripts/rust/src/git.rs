@@ -2,7 +2,7 @@ use crate::{digest, fields, json, Result, Value, Workspace};
 use std::{path::Path, process::Stdio, time::Duration};
 use tokio::{io::AsyncReadExt, process::Command, time::timeout};
 
-fn oid(s: &str) -> bool {
+pub(crate) fn oid(s: &str) -> bool {
     matches!(s.len(), 40 | 64)
         && s.bytes()
             .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
@@ -41,6 +41,15 @@ fn restricted(path: &str) -> bool {
         })
 }
 async fn run(ws: &Workspace, args: &[&str], max: usize) -> Result<Option<Vec<u8>>> {
+    command(ws, args, max, false).await
+}
+pub(crate) async fn command(
+    ws: &Workspace,
+    args: &[&str],
+    max: usize,
+    managed: bool,
+) -> Result<Option<Vec<u8>>> {
+    ws.check_root()?;
     let mut cmd = Command::new("git");
     cmd.current_dir(&ws.root)
         .stdin(Stdio::null())
@@ -59,34 +68,42 @@ async fn run(ws: &Workspace, args: &[&str], max: usize) -> Result<Option<Vec<u8>
     cmd.env("GIT_TERMINAL_PROMPT", "0")
         .env("GIT_NO_LAZY_FETCH", "1")
         .env("GIT_LITERAL_PATHSPECS", "1")
-        .env("GIT_CONFIG_NOSYSTEM", "1")
-        .env("GIT_CONFIG_GLOBAL", "/dev/null")
-        .env("GIT_ATTR_NOSYSTEM", "1")
-        .env("GIT_GRAFT_FILE", "/dev/null")
-        .args([
-            "--no-pager",
-            "--no-optional-locks",
-            "--no-replace-objects",
-            "-c",
-            "core.hooksPath=/dev/null",
-            "-c",
-            "core.fsmonitor=false",
-            "-c",
-            "protocol.allow=never",
-            "-c",
-            "log.showSignature=false",
-            "-c",
-            "core.attributesFile=/dev/null",
-            "-c",
-            "diff.external=",
-            "-c",
-            "core.quotePath=false",
-            "-c",
-            "gc.auto=0",
-            "-c",
-            "maintenance.auto=false",
-        ])
-        .args(args);
+        .env("GIT_GRAFT_FILE", "/dev/null");
+    if !managed {
+        cmd.env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_ATTR_NOSYSTEM", "1");
+    }
+    cmd.args([
+        "--no-pager",
+        "--no-optional-locks",
+        "--no-replace-objects",
+        "-c",
+        "core.hooksPath=/dev/null",
+        "-c",
+        "core.fsmonitor=false",
+        "-c",
+        "commit.gpgSign=false",
+        "-c",
+        "merge.gpgSign=false",
+        "-c",
+        "merge.autoStash=false",
+        "-c",
+        "protocol.allow=never",
+        "-c",
+        "log.showSignature=false",
+        "-c",
+        "core.attributesFile=/dev/null",
+        "-c",
+        "diff.external=",
+        "-c",
+        "core.quotePath=false",
+        "-c",
+        "gc.auto=0",
+        "-c",
+        "maintenance.auto=false",
+    ])
+    .args(args);
     let mut child = cmd.spawn().map_err(|_| "git unavailable")?;
     let mut bytes = Vec::new();
     child

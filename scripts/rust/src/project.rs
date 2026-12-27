@@ -261,7 +261,10 @@ fn view(ws: &Workspace, entry: &mut Value) -> Result<()> {
             block.to_owned(),
         )
     } else {
-        (doc, String::new())
+        if doc.contains("<!-- governance:architecture-ascii:") {
+            return Err("invalid ASCII markers");
+        }
+        (doc, crate::diagram::render(&p)?)
     };
     entry["ascii"] = json!(ascii);
     entry["documentBody"] = json!(body);
@@ -275,6 +278,14 @@ pub fn design(ws: &Workspace) -> Result<Value> {
         Some(s) => parse(s)?,
         None => json!({"history":[],"draft":null}),
     };
+    if raw.is_some()
+        && (!d["updatedAt"]
+            .as_str()
+            .is_some_and(|v| chrono::DateTime::parse_from_rfc3339(v).is_ok())
+            || d.get("draft").is_none())
+    {
+        return Err("invalid design data");
+    }
     for (i, entry) in d["history"]
         .as_array_mut()
         .filter(|a| a.len() <= 20)
@@ -282,11 +293,22 @@ pub fn design(ws: &Workspace) -> Result<Value> {
         .iter_mut()
         .enumerate()
     {
+        if entry["baseVersion"] != i || !entry["taskId"].as_str().is_some_and(identifier) {
+            return Err("invalid baseline");
+        }
         if entry["method"] != "human" || entry["number"] != i + 1 || !entry["proposal"].is_object()
         {
             return Err("invalid baseline");
         }
         view(ws, entry)?;
+    }
+    if !d["draft"].is_null()
+        && (!d["draft"]["draftId"].as_str().is_some_and(|s| {
+            s.len() == 36 && s.bytes().all(|b| b == b'-' || b.is_ascii_hexdigit())
+        }) || d["draft"]["baseVersion"] != d["history"].as_array().unwrap().len()
+            || !d["draft"]["taskId"].as_str().is_some_and(identifier))
+    {
+        return Err("invalid draft");
     }
     view(ws, &mut d["draft"])?;
     if ws.raw(DESIGN)? != raw || ws.raw("STATE.json")? != state {
@@ -337,6 +359,7 @@ pub fn change(ws: &Workspace, input: &Value, state: &Value) -> Result<Value> {
                     "blocker",
                     "criteria",
                     "architectureImpact",
+                    "gitTaskId",
                 ],
             )?;
             let creating = input["action"] == "board_create";
@@ -348,6 +371,11 @@ pub fn change(ws: &Workspace, input: &Value, state: &Value) -> Result<Value> {
                     return Err("create without blocker");
                 }
                 rows.push(json!({"id":id,"stage":"todo","taskId":state["task"],"gitTaskId":null,"criteria":[],"architectureImpact":"unassessed"}));
+                if let Some(link) = input.get("gitTaskId") {
+                    rows.last_mut().unwrap()["gitTaskId"] = link.clone();
+                }
+            } else if input.get("gitTaskId").is_some() {
+                return Err("cannot relink item");
             }
             let pos = at.unwrap_or(rows.len() - 1);
             let item = &mut rows[pos];
@@ -414,4 +442,103 @@ pub fn change(ws: &Workspace, input: &Value, state: &Value) -> Result<Value> {
     }
     crate::actions::write(ws, BOARD, &data)?;
     Ok(view)
+}
+
+pub fn sources(ws: &Workspace, a: &Value) -> Result<Value> {
+    crate::fields(a, &["action", "files"])?;
+    let files = a["files"]
+        .as_array()
+        .filter(|a| (1..=60).contains(&a.len()))
+        .ok_or("source count")?;
+    let mut size = 0;
+    let mut contents = json!({});
+    let mut fingerprints = json!({});
+    for name in files {
+        let rel = text(name, 2048, false)?;
+        if rel.eq_ignore_ascii_case("STATE.json")
+            || rel.to_lowercase().starts_with("changes/")
+            || rel.split('/').any(|s| !crate::store::component(s))
+        {
+            return Err("restricted source");
+        }
+        let data = ws.raw(rel)?.ok_or("missing source")?;
+        size += data.encode_utf16().count();
+        if size > 180000 {
+            return Err("source budget");
+        }
+        fingerprints[rel] = json!(digest(&data));
+        contents[rel] = json!(data);
+    }
+    Ok(json!({"workspace":ws.root,"contents":contents,"fingerprints":fingerprints}))
+}
+pub fn save(ws: &Workspace, a: &Value, snap: &Value) -> Result<Value> {
+    let expected = text(&a["expectedRevision"], 64, false)?;
+    if a["action"] == "architecture_set" {
+        crate::fields(a, &["action", "expectedRevision", "graph"])?;
+        let prior = read(ws, false)?;
+        if prior["revision"] != expected || !prior["architectureError"].is_null() {
+            return Err("stale architecture");
+        }
+        let g = &a["graph"];
+        let next = json!({"version":1,"title":g["title"],"source":g["source"],"nodes":g["nodes"],"edges":g["edges"],"fingerprints":g["fingerprints"],"updatedAt":now()});
+        if architecture(ws, Some(&next.to_string()), true)?["staleFiles"] != json!([])
+            || read(ws, false)?["revision"] != expected
+            || ws.snapshot()?["revision"] != snap["revision"]
+        {
+            return Err("source changed");
+        }
+        crate::actions::write(ws, GRAPH, &next)?;
+        return Ok(next);
+    }
+    let task = text(&snap["state"]["task"], 64, false)?;
+    if design(ws)?["revision"] != expected {
+        return Err("stale design");
+    }
+    let mut d = match ws.raw(DESIGN)? {
+        Some(s) => parse(&s)?,
+        None => json!({"version":1,"history":[],"draft":null}),
+    };
+    let time = now();
+    let count = d["history"].as_array().ok_or("history")?.len();
+    if a["action"] == "architecture_design_begin" {
+        crate::fields(a, &["action", "expectedRevision", "reason"])?;
+        if !d["draft"].is_null() || count >= 20 {
+            return Err("draft exists or history full");
+        }
+        let hex = crate::random()?;
+        let uuid = format!(
+            "{}-{}-4{}-8{}-{}",
+            &hex[..8],
+            &hex[8..12],
+            &hex[13..16],
+            &hex[17..20],
+            &hex[20..32]
+        );
+        d["draft"] = json!({"draftId":uuid,"baseVersion":count,"taskId":task,"reason":text(&a["reason"],2000,false)?.trim(),"proposal":null,"proposalFingerprint":null,"updatedAt":time});
+    } else if a["action"] == "architecture_design_save" {
+        crate::fields(
+            a,
+            &["action", "expectedRevision", "expectedDraft", "proposal"],
+        )?;
+        if d["draft"]["taskId"] != task
+            || d["draft"]["baseVersion"] != count
+            || d["draft"]["draftId"] != text(&a["expectedDraft"], 36, false)?
+        {
+            return Err("draft replaced");
+        }
+        let p = crate::diagram::proposal(&a["proposal"])?;
+        graph(ws, &p, false)?;
+        text(&p["document"], 20000, false)?;
+        d["draft"]["proposalFingerprint"] = json!(digest(&p.to_string()));
+        d["draft"]["proposal"] = p;
+        d["draft"]["updatedAt"] = json!(time);
+    } else {
+        return Err("not a draft action");
+    }
+    d["updatedAt"] = json!(time);
+    if design(ws)?["revision"] != expected || ws.snapshot()?["revision"] != snap["revision"] {
+        return Err("design changed");
+    }
+    crate::actions::write(ws, DESIGN, &d)?;
+    Ok(json!({"saved":true}))
 }

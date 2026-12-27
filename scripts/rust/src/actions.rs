@@ -16,8 +16,19 @@ pub const ACTIONS: &[&str] = &[
     "verify",
     "gate",
     "close",
+    "git_status",
+    "git_create",
+    "git_diff",
+    "git_commit",
+    "git_verify",
+    "git_integrate",
+    "git_recover",
     "project_snapshot",
+    "architecture_sources",
+    "architecture_set",
     "architecture_design_snapshot",
+    "architecture_design_begin",
+    "architecture_design_save",
     "board_create",
     "board_update",
     "board_move",
@@ -168,11 +179,27 @@ fn route(f: &Value) -> Value {
     let layer = ["docs", "contract", "notes", "source"][i];
     json!({"complexity":i,"modelTier":tier,"contextLevel":layer,"reviewRequired":i>=2,"advisoryOnly":true})
 }
-pub fn invoke(ws: &Workspace, a: &Value) -> Result<Value> {
+pub async fn invoke(ws: &Workspace, a: &Value) -> Result<Value> {
     let action = a["action"]
         .as_str()
         .filter(|s| ACTIONS.contains(s))
         .ok_or("unsupported action")?;
+    if action.starts_with("git_") {
+        return crate::managed::invoke(ws, a).await;
+    }
+    if action == "architecture_sources" {
+        return project::sources(ws, a);
+    }
+    if action == "board_create" && a.get("gitTaskId").is_some() {
+        let status = crate::managed::invoke(ws, &json!({"action":"git_status"})).await?;
+        if !status["tasks"].as_array().is_some_and(|tasks| {
+            tasks
+                .iter()
+                .any(|t| t["id"] == a["gitTaskId"] && t["error"].is_null())
+        }) {
+            return Err("unknown git task");
+        }
+    }
     match action {
         "status" => {
             fields(a, &["action"])?;
@@ -216,6 +243,9 @@ pub fn invoke(ws: &Workspace, a: &Value) -> Result<Value> {
         }
         Ok(())
     };
+    if action.starts_with("architecture_") {
+        return project::save(ws, a, &snap);
+    }
     if action.starts_with("board_") {
         return project::change(ws, a, &s);
     }

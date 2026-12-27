@@ -6,8 +6,53 @@ use axum::{
     response::{IntoResponse, Response},
     Router,
 };
+use std::{
+    collections::HashMap,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Mutex,
+    },
+    time::Instant,
+};
 use std::{io::Write, sync::Arc, time::Duration};
 use tokio::{net::TcpListener, sync::Semaphore, time::timeout};
+
+struct Leases {
+    tabs: HashMap<String, Instant>,
+    deadline: Instant,
+}
+impl Leases {
+    fn expired(&mut self) -> bool {
+        let now = Instant::now();
+        self.tabs.retain(|_, expiry| *expiry > now);
+        self.tabs.is_empty() && now >= self.deadline
+    }
+    fn update(&mut self, v: &Value) -> Result<()> {
+        fields(v, &["id", "event"])?;
+        let id = v["id"]
+            .as_str()
+            .filter(|s| s.len() == 32 && s.bytes().all(|b| b.is_ascii_hexdigit()))
+            .ok_or("tab id")?;
+        if self.expired() {
+            return Err("expired");
+        }
+        let now = Instant::now();
+        match v["event"].as_str() {
+            Some("leave") => {
+                if self.tabs.remove(id).is_some() && self.tabs.is_empty() {
+                    self.deadline = now + Duration::from_secs(5);
+                }
+                return Ok(());
+            }
+            Some("join") if self.tabs.len() < 16 || self.tabs.contains_key(id) => (),
+            Some("heartbeat") if self.tabs.contains_key(id) => (),
+            _ => return Err("invalid lease"),
+        }
+        self.tabs.insert(id.into(), now + Duration::from_secs(120));
+        self.deadline = now + Duration::from_secs(125);
+        Ok(())
+    }
+}
 
 struct App {
     ws: Workspace,
@@ -15,6 +60,8 @@ struct App {
     token: String,
     slots: Semaphore,
     index: String,
+    leases: Option<Mutex<Leases>>,
+    closed: AtomicBool,
 }
 macro_rules! asset {
     ($name:literal) => {
@@ -59,6 +106,9 @@ fn json_response(v: Value) -> Response {
 }
 async fn handle(app: &App, req: Request) -> std::result::Result<Response, StatusCode> {
     use StatusCode as Code;
+    if app.closed.load(Ordering::Acquire) {
+        return Err(Code::FORBIDDEN);
+    }
     let h = req.headers();
     let origin = format!("http://{}", app.host);
     if !matches(h, "host", &app.host)
@@ -111,12 +161,24 @@ async fn handle(app: &App, req: Request) -> std::result::Result<Response, Status
     let empty = json!({});
     let payload = input.get("payload").unwrap_or(&empty);
     let result = if name == "governance.lease" {
-        json!({"managed":false})
+        if let Some(leases) = &app.leases {
+            leases
+                .lock()
+                .map_err(|_| Code::CONFLICT)?
+                .update(payload)
+                .map_err(|_| Code::BAD_REQUEST)?;
+            json!({"managed":true,"heartbeatMs":15000})
+        } else {
+            json!({"managed":false})
+        }
     } else {
         query(&app.ws, name, payload)
             .await
             .map_err(|_| Code::CONFLICT)?
     };
+    if app.closed.load(Ordering::Acquire) {
+        return Err(Code::FORBIDDEN);
+    }
     Ok(json_response(json!({"ok":true,"result":result})))
 }
 async fn dispatch(State(app): State<Arc<App>>, req: Request<Body>) -> Response {
@@ -134,7 +196,7 @@ async fn dispatch(State(app): State<Arc<App>>, req: Request<Body>) -> Response {
     }
     response
 }
-pub async fn serve(ws: Workspace) -> Result<()> {
+async fn bind(ws: Workspace, managed: bool) -> Result<(TcpListener, Arc<App>, String)> {
     let listener = TcpListener::bind("127.0.0.1:0")
         .await
         .map_err(|_| "bind failed")?;
@@ -161,7 +223,18 @@ pub async fn serve(ws: Workspace) -> Result<()> {
         token,
         slots: Semaphore::new(8),
         index,
+        leases: managed.then(|| {
+            Mutex::new(Leases {
+                tabs: HashMap::new(),
+                deadline: Instant::now() + Duration::from_secs(65),
+            })
+        }),
+        closed: AtomicBool::new(false),
     });
+    Ok((listener, app, url))
+}
+pub async fn serve(ws: Workspace) -> Result<()> {
+    let (listener, app, url) = bind(ws, false).await?;
     // CLI only: private URL to the owning terminal/pipe, never to diagnostics or MCP.
     println!("{url}");
     std::io::stdout()
@@ -173,4 +246,84 @@ pub async fn serve(ws: Workspace) -> Result<()> {
         })
         .await
         .map_err(|_| "service failed")
+}
+
+pub struct Owner {
+    app: Arc<App>,
+    url: String,
+    server: tokio::task::JoinHandle<()>,
+}
+impl Drop for Owner {
+    fn drop(&mut self) {
+        self.app.closed.store(true, Ordering::Release);
+        self.server.abort();
+    }
+}
+pub async fn ui(ws: &Workspace, owner: &mut Option<Owner>, args: &Value) -> Result<Value> {
+    fields(args, &["action", "confirmed"])?;
+    if args.get("confirmed").is_some_and(|c| !c.is_boolean()) {
+        return Err("invalid confirmation");
+    }
+    if owner.as_ref().is_some_and(|o| o.server.is_finished()) {
+        *owner = None;
+    }
+    match args["action"].as_str() {
+        Some("status") => {
+            return Ok(
+                json!({"workspace":ws.root,"open":owner.is_some(),"origin":owner.as_ref().map(|o|format!("http://{}",o.app.host))}),
+            )
+        }
+        Some("close") if args["confirmed"] == true => {
+            return Ok(json!({"closed":owner.take().is_some()}))
+        }
+        Some("open") if args["confirmed"] == true => (),
+        _ => return Err("confirmation required"),
+    }
+    ws.check_root()?;
+    if owner.is_none() {
+        let (listener, app, url) = bind(Workspace::new(ws.root.clone())?, true).await?;
+        let state = app.clone();
+        let server = tokio::spawn(async move {
+            let router = Router::new().fallback(dispatch).with_state(state.clone());
+            let _ = axum::serve(listener, router)
+                .with_graceful_shutdown(async move {
+                    loop {
+                        tokio::time::sleep(Duration::from_secs(1)).await;
+                        if state
+                            .leases
+                            .as_ref()
+                            .unwrap()
+                            .lock()
+                            .map_or(true, |mut l| l.expired())
+                        {
+                            state.closed.store(true, Ordering::Release);
+                            break;
+                        }
+                    }
+                })
+                .await;
+        });
+        *owner = Some(Owner { app, url, server });
+    }
+    let service = owner.as_ref().unwrap();
+    let system = std::env::var_os("SystemRoot").ok_or("local Windows required")?;
+    let opened =
+        std::process::Command::new(std::path::PathBuf::from(system).join("System32/rundll32.exe"))
+            .args(["url.dll,FileProtocolHandler", &service.url])
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn();
+    match opened {
+        Ok(mut child) => {
+            std::thread::spawn(move || {
+                let _ = child.wait();
+            });
+        }
+        Err(_) => {
+            *owner = None;
+            return Err("browser unavailable");
+        }
+    }
+    Ok(json!({"workspace":ws.root,"origin":format!("http://{}",service.app.host),"opened":true}))
 }
