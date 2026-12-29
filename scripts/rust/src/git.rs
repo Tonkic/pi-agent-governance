@@ -69,6 +69,10 @@ pub(crate) async fn command(
         .env("GIT_NO_LAZY_FETCH", "1")
         .env("GIT_LITERAL_PATHSPECS", "1")
         .env("GIT_GRAFT_FILE", "/dev/null");
+    // check-ignore rejects literal pathspec magic even for this constant directory.
+    if args == ["check-ignore", "--no-index", "-q", "--", ".remote-local/"] {
+        cmd.env_remove("GIT_LITERAL_PATHSPECS");
+    }
     if !managed {
         cmd.env("GIT_CONFIG_NOSYSTEM", "1")
             .env("GIT_CONFIG_GLOBAL", "/dev/null")

@@ -44,7 +44,11 @@ async function managedGit() {
     const digest=require('node:crypto').createHash('sha256').update(JSON.stringify(['owner/project','main'])).digest('hex');
     const journal=path.join(priv,`github-push-${digest}.json`), pending=JSON.stringify({status:'unknown',target:'agent/submission',head:base,authorityHead:base});
     fs.writeFileSync(journal,pending);
-    const publish=cp.spawnSync(exe,['--workspace',dir,'--action','publish'],{...options,input:JSON.stringify({confirmed:true,target:'agent/new',expectedHead:base})});
+    const attempt=()=>cp.spawnSync(exe,['--workspace',dir,'--action','publish'],{...options,input:JSON.stringify({confirmed:true,target:'agent/new',expectedHead:base})});
+    fs.unlinkSync(path.join(dir,'.gitignore'));
+    assert.match(attempt().stderr,/local git guard/);
+    fs.writeFileSync(path.join(dir,'.gitignore'),'/.remote-local/\n');
+    const publish=attempt();
     assert.notEqual(publish.status,0);assert.match(publish.stderr,/reconcile first/);assert.equal(fs.readFileSync(journal,'utf8'),pending);
     fs.unlinkSync(path.join(dir,'.gitignore'));fs.rmSync(priv,{recursive:true});
     const create=(id,extra={})=>invoke({action:'git_create',id,owner:id,role:'coordinator',criteria:['ok'],goal:'fixture',expectedHead:base,allowedPaths:['a.txt'],...extra});
