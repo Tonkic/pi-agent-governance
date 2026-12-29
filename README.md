@@ -2,9 +2,9 @@
 
 一个只读浏览器工作台，供 **Antigravity**、**PI-Desktop**、Codex、Claude Code 与 Pi 共用。在浏览器查看工作看板、项目架构、Git 和项目文档；在原 AI 会话里开发并同步维护文档。
 
-社区 ID：`io.github.tonkic.agent-governance` · 当前版本：**0.14.0**
+**Windows x64 · Rust / Wasm `0.15.0-alpha.2`**：按 [云构建与下载](docs/ops/rust-cloud.md) 从 GitHub Actions 取得校验后的 `governance.exe`，无需本地编译或安装依赖。运行 `governance.exe --workspace D:\work\project --serve`，或将最后一个参数换成 `--mcp` 接入宿主。
 
-**Windows 原生预览版**：见 [Rust 云构建与下载](docs/ops/rust-cloud.md)。在 GitHub Actions 上编译，下载后核对提交和摘要即可运行；下文的 0.14.0 是兼容宿主版本。
+以下为兼容版说明：`io.github.tonkic.agent-governance` · **0.14.0**。PI-Desktop 插件与原生 EXE 是不同产物。
 
 ## 快速上手
 
@@ -22,9 +22,9 @@
 | **Git** | 浏览本地提交历史 | `main` 主轴固定居中，悬停看摘要，点击看父提交与文件差异 |
 | **项目文档** | 分类阅读项目说明 | 按 4 类目录展示中文标题与路径，提供可视化选读卡、阅读进度条与标题搜索 |
 
-## 常用检查命令
+## 兼容版本的云端检查
 
-首次或锁文件变更后先执行 `npm ci`：
+以下由 GitHub Actions 在独立 runner 中执行，下载程序的机器无需运行这些步骤：
 
 ```powershell
 npm run check -- --scope docs    # 检查文档行数、内部链接并生成 plugin/docs/

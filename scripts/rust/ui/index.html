@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agent Governance · 项目工作台</title><link rel="stylesheet" href="/panel/ui.css"><script type="module" src="/panel/start.js"></script></head>
+<body id="app"><header><div class="brand"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="8" fill="currentColor"/><path d="M7 20V8h4v12zm6-4V8h3v8zm5 3V8h3v11z" fill="white"/></svg> Governance</div><span id="project"></span><small>只读</small><button data-do="theme" aria-label="切换主题">◐</button><button data-do="help" id="help" aria-label="快捷键">?</button></header>
+<nav aria-label="项目视图"><button id="board" data-do="board">工作看板</button><button id="source" data-do="source">项目架构</button><button id="git" data-do="git">Git 历史</button><button id="docs" data-do="docs">项目文档</button></nav>
+<div class="wrap"><div class="tools"><h1 id="title">工作看板</h1><small id="matches" role="status"></small><input id="search" type="search" placeholder="搜索当前视图  /" aria-label="搜索当前视图"><button data-do="refresh">刷新</button></div>
+<main id="main"><p role="status">正在加载 Rust 工作台…</p></main></div>
+<dialog id="detail" aria-label="详情"><div class="tools"><progress id="progress" value="0" max="100"></progress><button data-do="close" autofocus>关闭</button></div><div id="contents"></div></dialog>
+</body></html>

@@ -9,6 +9,28 @@ const root = fs.realpathSync.native(path.resolve(__dirname, '..'));
 const options = { encoding: 'utf8', windowsHide: true, timeout: 30000, stdio: 'pipe', maxBuffer: 4194304 };
 const run = (workspace, mode, input) => cp.execFileSync(exe, ['--workspace', workspace, mode], { ...options, input });
 const call = (workspace, args) => JSON.parse(run(workspace, '--command', JSON.stringify(args)));
+function hostBoundaries(dir) {
+  const exec = (args,v) => JSON.parse(cp.execFileSync(exe,args,{...options,input:JSON.stringify(v)}));
+  const auth=(a,v={})=>exec(['--workspace',dir,'--action',a],v).result;
+  const hook=(host,v={})=>exec(['--hook',host],{session_id:'fixture',cwd:dir,hook_event_name:'SessionStart',prompt:'do-not-echo',...v});
+  for(const host of ['codex','claude-code']) {
+    const reply=hook(host,{cwd:path.join(dir,'changes'),hook_event_name:'UserPromptSubmit'}).hookSpecificOutput;
+    assert.equal(reply.hookEventName,'UserPromptSubmit');assert.match(reply.additionalContext,/roundtrip/);assert.doesNotMatch(reply.additionalContext,/do-not-echo/);
+  }
+  const nested=path.join(dir,'nested');fs.mkdirSync(path.join(nested,'.git'),{recursive:true});
+  for(const data of [{cwd:nested},{session_id:''},{cwd:'relative'},{hook_event_name:'Stop'},{prompt:'X'.repeat(66000)}]) assert.throws(()=>hook('codex',data));
+  assert.equal(auth('authority').authority,'local');assert.equal(auth('inspect').available,true);
+  assert.equal(auth('read',{path:'README.md'}).result.content,fs.readFileSync(path.join(dir,'README.md'),'utf8'));
+  assert.throws(()=>auth('read',{path:'../README.md'}));
+  const b={repository:'owner/project',branch:'main'};
+  assert.throws(()=>auth('bind',b));assert.throws(()=>auth('bind',{...b,confirmed:true,branch:'../main'}));
+  const priv=path.join(dir,'.remote-local');fs.mkdirSync(priv,{recursive:true});const cfg=path.join(priv,'github.json');
+  fs.writeFileSync(cfg,'{');assert.throws(()=>auth('authority'));assert.throws(()=>auth('read',{path:'README.md'}));
+  fs.writeFileSync(cfg,JSON.stringify({version:1,...b}));assert.equal(auth('authority').available,'unchecked');
+  assert.throws(()=>auth('publish',{}));assert.throws(()=>auth('read',{path:'docs/password.md',token:'do-not-echo'}),e=>!String(e.stdout+e.stderr).includes('do-not-echo'));
+  fs.unlinkSync(cfg);
+  console.log('PASS Rust hooks, nested checkout guard, local authority, malformed binding, confirmation and private input');
+}
 async function managedGit() {
   const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(process.env.PI_SCRATCH_DIR || os.tmpdir(), 'native-git-')));
   const git = (base, ...args) => cp.execFileSync('git', ['-c','core.hooksPath=/dev/null', ...args], {...options,cwd:base}).trim();
@@ -17,6 +39,14 @@ async function managedGit() {
     git(dir,'init','-b','main'); git(dir,'config','user.name','Fixture'); git(dir,'config','user.email','fixture@example.invalid'); git(dir,'config','core.autocrlf','false');
     fs.writeFileSync(path.join(dir,'a.txt'),'base\n'); git(dir,'add','a.txt'); git(dir,'commit','-m','base');
     const base=git(dir,'rev-parse','HEAD');
+    const priv=path.join(dir,'.remote-local');fs.mkdirSync(priv);fs.writeFileSync(path.join(dir,'.gitignore'),'/.remote-local/\n');
+    fs.writeFileSync(path.join(priv,'github.json'),JSON.stringify({version:1,repository:'owner/project',branch:'main'}));
+    const digest=require('node:crypto').createHash('sha256').update(JSON.stringify(['owner/project','main'])).digest('hex');
+    const journal=path.join(priv,`github-push-${digest}.json`), pending=JSON.stringify({status:'unknown',target:'agent/submission',head:base,authorityHead:base});
+    fs.writeFileSync(journal,pending);
+    const publish=cp.spawnSync(exe,['--workspace',dir,'--action','publish'],{...options,input:JSON.stringify({confirmed:true,target:'agent/new',expectedHead:base})});
+    assert.notEqual(publish.status,0);assert.match(publish.stderr,/reconcile first/);assert.equal(fs.readFileSync(journal,'utf8'),pending);
+    fs.unlinkSync(path.join(dir,'.gitignore'));fs.rmSync(priv,{recursive:true});
     const create=(id,extra={})=>invoke({action:'git_create',id,owner:id,role:'coordinator',criteria:['ok'],goal:'fixture',expectedHead:base,allowedPaths:['a.txt'],...extra});
     assert.throws(()=>create('bad',{allowedPaths:['../outside']}));
     const parent=create('parent'), worker=create('child',{parent:'parent',role:'worker'});
@@ -64,6 +94,7 @@ async function suite() {
     assert.equal(current.board.items.length,1);
     assert.throws(() => task({action:'board_move',id:'one',stage:'done',position:0,expectedRevision:current.revision}));
     task({action:'board_move',id:'one',stage:'doing',position:0,expectedRevision:current.revision});
+    hostBoundaries(control);
     const fingerprints=task({action:'architecture_sources',files:['README.md']}).fingerprints;
     const graph={title:'Native',source:'fixture',nodes:[{id:'engine',title:'模块',description:'Engine',files:['README.md']}],edges:[],fingerprints};
     task({action:'architecture_set',expectedRevision:task({action:'project_snapshot'}).revision,graph});
@@ -73,6 +104,7 @@ async function suite() {
     assert.throws(()=>task({...save,expectedDraft:'stale'}));task(save);
     const existing=new Governance(control);const original=await existing.run({action:'architecture_design_snapshot'});
     assert.equal(original.error,null);assert.deepEqual(original.draft,design().draft);
+    assert.deepEqual(original.diff,design().diff);assert.deepEqual(design().diff.addedNodes,['engine']);
     assert.deepEqual((await existing.run({action:'project_snapshot'})).architecture.nodes,graph.nodes);
     fs.writeFileSync(path.join(control,'.governance.lock'),'external');
     assert.throws(() => task({action:'progress',current:'X',next:[],blocked:[]}));
@@ -106,7 +138,10 @@ async function suite() {
     const line = require('node:readline').createInterface({input:child.stdout});
     const secret = await Promise.race([once(line,'line').then(([s])=>s),once(child,'exit').then(()=>{throw Error('server exited');})]);
     const url = new URL(secret); assert.equal(url.hostname,'127.0.0.1');
-    const html=await (await fetch(url.origin+'/panel/')).text(); assert.ok(!html.includes(url.hash.slice(1)) && html.includes('/console/bridge.js'));
+    const html=await (await fetch(url.origin+'/panel/')).text(); assert.ok(!html.includes(url.hash.slice(1)) && html.includes('/panel/start.js'));
+    for(const old of ['/console/bridge.js','/runtime/renderer/panel.js']) assert.equal((await fetch(url.origin+old)).status,404);
+    const wasm=await fetch(url.origin+'/panel/workbench_bg.wasm');assert.equal(wasm.headers.get('content-type'),'application/wasm');
+    assert.deepEqual([...new Uint8Array(await wasm.arrayBuffer()).slice(0,4)],[0,97,115,109]);
     for (const [,src] of html.matchAll(/(?:src|href)="([^"#]+\.(?:js|css))"/g)) assert.equal((await fetch(new URL(src,url))).status,200,src);
     const post=async(channel,payload={},override={})=>fetch(url.origin+'/api/invoke',{method:'POST',headers:{origin:url.origin,'content-type':'application/json','x-governance-token':url.hash.slice(1),...override},body:JSON.stringify({channel,payload})});
     const value=async(channel,payload)=>{const r=await post(channel,payload);assert.equal(r.status,200,channel);return (await r.json()).result;};

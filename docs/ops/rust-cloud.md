@@ -1,11 +1,11 @@
 # Rust 原生版与 GitHub 云构建
 
-Windows x64 原生预览版 `0.15.0-alpha.1` 从 `scripts/rust/` 构建。独立程序不依赖 Node、Cargo 或开发目录；Git 视图需 PATH 中有可信 Git。仅在可信本地项目使用。
+Windows x64 原生预览版 `0.15.0-alpha.2` 从 `scripts/rust/` 构建。下载的单个 EXE 不依赖 Node、Cargo、源码目录或已安装的 PI 插件。Git 功能需 PATH 中有可信 Git。仅在可信本地项目使用。
 
 ## 云端构建、本地下载
 
 1. 向 `agent/rust-cloud` 推送已审查的提交，触发 `.github/workflows/rust-cloud.yml`。工作流合入默认分支后也支持 `main` 和手动触发，不创建 Release，不写回仓库。
-2. Windows runner 用锁定依赖测试并构建 EXE，再运行原生与兼容实现的对照测试。Linux runner 校验原有双宿主实现及分发包。只上传程序、清单和兼容分发包，不上传依赖目录或 `target`。Actions 产物保留 14 天。
+2. Windows runner 先按锁文件将 `ui/` 的 Rust 代码编译成 Wasm，校验固定版本 wasm-bindgen 的 SHA256，再嵌入原生 EXE。执行 Rust 测试、接口对照和 Chrome 回归。Linux runner 校验历史兼容实现及分发包。产物保留 14 天，不含依赖目录或 `target`。
 3. 在本机 Windows PowerShell 中登录 `gh`，进入包含此脚本的受信任检出目录。使用本次推送的完整 SHA 和对应运行编号，不按最新版本猜测。新目标目录必须不存在：
 
 ```powershell
@@ -25,7 +25,13 @@ $dest = Join-Path $env:LOCALAPPDATA "AgentGovernance\$commit"
 - `governance` 的 25 个动作包含任务生命周期、看板、源码图、设计草案与受管 Git；`governance_ui` 提供确认打开、关闭和状态。MCP 提供固定的技能资源与提示。设计确认不属于 Agent 权限。
 - 状态与看板写入使用 `.governance.lock` 和修订校验；Git 使用公共目录登记、路径范围、差异快照和独立锁。仅允许已验证 worker 合入所属协调分支。不得自动推送或合并主分支。
 - 原生版对敏感文件、路径、预算和异常记录可能比兼容版更严格。跨版本操作前先取当前快照，不要忽略任何拒绝或手改登记。
+- `--hook codex` 或 `--hook claude-code`：从标准输入读取 SessionStart / UserPromptSubmit，最多 64 KiB、3 秒。仅输出最近已初始化项目的任务元数据，不跨越嵌套仓库。`--host claude-code` 从 `CLAUDE_PROJECT_DIR` 取得 MCP 根目录。
+- `--workspace <绝对路径> --action authority|bind|inspect|read|publish|reconcile`：沿用[权威协作](../guides/collaboration.md)的 JSON 输入及日志格式，用 EXE 代替 `node build/plugin/collaboration-cli.js`。令牌仅由 stdin 提供；绑定故障不降级，未决推送只核对不重放。
+
+支持 stdio MCP 的客户端可将 `command` 设为已校验的 `governance.exe` 绝对路径，`args` 设为 `["--workspace", "D:/work/project", "--mcp"]`。不同项目单独配置，勿与旧服务重复注册。
 
 ## 兼容边界
 
-这是独立 Rust 预览版，不是重命名的 PI 插件。HTTP 服务、工作区读写、Git、MCP 由 Rust 执行；网页仍用内嵌的原浏览器资源。PI-Desktop 连接器、独立 GitHub 权威协作 CLI 和宿主 Hook 仍由 0.14.0 兼容包提供。API 名称相同不代表所有边界场景已等价；不要删除依赖旧接口的宿主安装。
+服务端、命令和工作台交互逻辑使用 Rust。浏览器仍需 HTML、CSS、Wasm 加载器和生成的 JS 绑定；新 EXE 不加载 `plugin/runtime/renderer` 或 `web/bridge.js`。Markdown 以不可执行的只读内容呈现，外链和图片不加载。原生界面不是旧版逐像素复刻。
+
+仓库中的 0.14.0 TypeScript 实现、官方 PI-Desktop 插件、Node 回归与兼容分发包仍单独保留；不要把它们当成原生版，也不要在未验证宿主替代入口前删除现用安装。

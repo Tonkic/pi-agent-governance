@@ -1,7 +1,9 @@
 #![forbid(unsafe_code)]
 mod actions;
+mod collaboration;
 mod diagram;
 mod git;
+mod hook;
 mod http;
 mod managed;
 mod project;
@@ -71,6 +73,20 @@ async fn main() -> Result<()> {
     let args: Vec<_> = env::args().skip(1).collect();
     if args == ["--version"] {
         println!("governance {} {COMMIT}", env!("CARGO_PKG_VERSION"));
+        return Ok(());
+    }
+    if args.len() == 2 && args[0] == "--hook" {
+        println!("{}", hook::read(&args[1])?);
+        return Ok(());
+    }
+    if args == ["--host", "claude-code"] {
+        let project = env::var_os("CLAUDE_PROJECT_DIR").ok_or("missing host project")?;
+        return protocol::stdio(&Workspace::new(project.into())?).await;
+    }
+    if args.len() == 4 && args[0] == "--workspace" && args[2] == "--action" {
+        let workspace = Workspace::new(PathBuf::from(&args[1]))?;
+        let result = collaboration::run(&workspace, &args[3], &hook::input()?).await?;
+        println!("{}", json!({"ok":true,"result":result}));
         return Ok(());
     }
     if args.len() != 3 || args[0] != "--workspace" {

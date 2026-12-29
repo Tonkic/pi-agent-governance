@@ -238,12 +238,21 @@ fn view(ws: &Workspace, entry: &mut Value) -> Result<()> {
         return Err("invalid design");
     }
     if p.is_null() {
+        if entry.get("proposal") != Some(&Value::Null)
+            || entry.get("proposalFingerprint") != Some(&Value::Null)
+        {
+            return Err("invalid empty proposal");
+        }
         entry["graph"] = Value::Null;
         entry["ascii"] = json!("");
         entry["documentBody"] = json!("");
         return Ok(());
     }
     graph(ws, &p, false)?;
+    let normalized = crate::diagram::proposal(&p)?;
+    if normalized["nodes"] != p["nodes"] || normalized["edges"] != p["edges"] {
+        return Err("design diagram mismatch");
+    }
     if entry["proposalFingerprint"] != digest(&p.to_string()) {
         return Err("design changed");
     }
@@ -269,6 +278,56 @@ fn view(ws: &Workspace, entry: &mut Value) -> Result<()> {
     entry["ascii"] = json!(ascii);
     entry["documentBody"] = json!(body);
     entry["graph"] = json!({"title":p["title"],"nodes":p["nodes"],"edges":p["edges"]});
+    Ok(())
+}
+fn design_diff(before: &Value, after: &Value) -> Value {
+    if after["proposal"].is_null() {
+        return Value::Null;
+    }
+    let mut out = json!({"titleChanged":before["proposal"]["title"]!=after["proposal"]["title"],
+        "documentChanged":before["documentBody"].as_str().unwrap_or("")!=after["documentBody"].as_str().unwrap_or(""),
+        "asciiChanged":before["ascii"]!=after["ascii"]});
+    for (key, suffix) in [("nodes", "Nodes"), ("edges", "Edges")] {
+        let mapping = |v: &Value| {
+            let mut m = serde_json::Map::new();
+            for row in v["proposal"][key].as_array().into_iter().flatten() {
+                let k = if key == "nodes" {
+                    row["id"].as_str().unwrap_or_default().to_owned()
+                } else {
+                    format!(
+                        "{}:{}",
+                        row["from"].as_str().unwrap_or_default(),
+                        row["to"].as_str().unwrap_or_default()
+                    )
+                };
+                m.insert(k, row.clone());
+            }
+            m
+        };
+        let old = mapping(before);
+        let new = mapping(after);
+        out[format!("added{suffix}")] = json!(new
+            .keys()
+            .filter(|k| !old.contains_key(*k))
+            .collect::<Vec<_>>());
+        out[format!("removed{suffix}")] = json!(old
+            .keys()
+            .filter(|k| !new.contains_key(*k))
+            .collect::<Vec<_>>());
+        out[format!("changed{suffix}")] = json!(new
+            .keys()
+            .filter(|k| old.contains_key(*k) && old.get(*k) != new.get(*k))
+            .collect::<Vec<_>>());
+    }
+    out
+}
+fn timestamp(v: &Value) -> Result<()> {
+    if !v
+        .as_str()
+        .is_some_and(|s| chrono::DateTime::parse_from_rfc3339(s).is_ok())
+    {
+        return Err("invalid design timestamp");
+    }
     Ok(())
 }
 pub fn design(ws: &Workspace) -> Result<Value> {
@@ -300,6 +359,10 @@ pub fn design(ws: &Workspace) -> Result<Value> {
         {
             return Err("invalid baseline");
         }
+        text(&entry["reason"], 2000, false)?;
+        text(&entry["reviewer"], 160, false)?;
+        text(&entry["conclusion"], 2000, false)?;
+        timestamp(&entry["confirmedAt"])?;
         view(ws, entry)?;
     }
     if !d["draft"].is_null()
@@ -310,13 +373,21 @@ pub fn design(ws: &Workspace) -> Result<Value> {
     {
         return Err("invalid draft");
     }
+    if !d["draft"].is_null() {
+        text(&d["draft"]["reason"], 2000, false)?;
+        timestamp(&d["draft"]["updatedAt"])?;
+    }
     view(ws, &mut d["draft"])?;
+    let baseline = d["history"]
+        .as_array()
+        .and_then(|a| a.last())
+        .unwrap_or(&Value::Null);
     if ws.raw(DESIGN)? != raw || ws.raw("STATE.json")? != state {
         return Err("stale design");
     }
     Ok(
         json!({"workspace":ws.root,"revision":digest(&json!([ws.root,state,raw]).to_string()),
-        "history":d["history"],"baseline":d["history"].as_array().and_then(|a| a.last()),"draft":d["draft"],"diff":null,"error":null}),
+        "history":d["history"],"baseline":baseline,"draft":d["draft"],"diff":design_diff(baseline,&d["draft"]),"error":null}),
     )
 }
 #[test]

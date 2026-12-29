@@ -37,7 +37,7 @@ pub(crate) fn component(name: &str) -> bool {
     !matches!(base, "con"|"prn"|"aux"|"nul"|"node_modules") &&
     !(base.len() == 4 && (base.starts_with("com") || base.starts_with("lpt")) && base.as_bytes()[3].is_ascii_digit())
 }
-fn document(rel: &str) -> bool {
+pub(crate) fn document(rel: &str) -> bool {
     ROOT_DOCS.contains(&rel)
         || ((rel.starts_with("docs/") || rel.starts_with("notes/"))
             && rel.ends_with(".md")

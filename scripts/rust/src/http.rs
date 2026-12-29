@@ -59,37 +59,12 @@ struct App {
     host: String,
     token: String,
     slots: Semaphore,
-    index: String,
     leases: Option<Mutex<Leases>>,
     closed: AtomicBool,
 }
-macro_rules! asset {
-    ($name:literal) => {
-        include_str!(concat!("../../../", $name))
-    };
-}
-fn static_file(url: &str) -> Option<&'static str> {
-    Some(match url {
-        "/console/bridge.js" => asset!("web/bridge.js"),
-        "/console/console.css" => asset!("web/console.css"),
-        "/panel/panel.css" => asset!("plugin/renderer/panel.css"),
-        "/panel/tokens.css" => asset!("plugin/renderer/tokens.css"),
-        "/panel/shell.css" => asset!("plugin/renderer/shell.css"),
-        "/panel/help.css" => asset!("plugin/renderer/help.css"),
-        "/panel/views.css" => asset!("plugin/renderer/views.css"),
-        "/panel/documents.css" => asset!("plugin/renderer/documents.css"),
-        "/runtime/renderer/i18n.js" => asset!("plugin/runtime/renderer/i18n.js"),
-        "/runtime/renderer/help.js" => asset!("plugin/runtime/renderer/help.js"),
-        "/runtime/renderer/graph-model.js" => asset!("plugin/runtime/renderer/graph-model.js"),
-        "/runtime/renderer/graph.js" => asset!("plugin/runtime/renderer/graph.js"),
-        "/runtime/renderer/design.js" => asset!("plugin/runtime/renderer/design.js"),
-        "/runtime/renderer/shell.js" => asset!("plugin/runtime/renderer/shell.js"),
-        "/runtime/renderer/panel.js" => asset!("plugin/runtime/renderer/panel.js"),
-        "/runtime/renderer/documents.js" => asset!("plugin/runtime/renderer/documents.js"),
-        "/runtime/renderer/git-history.js" => asset!("plugin/runtime/renderer/git-history.js"),
-        _ => return None,
-    })
-}
+// The application logic lives in Rust. Only generated ABI bindings and a module loader run as JS.
+const WASM: &[u8] = include_bytes!(concat!(env!("GOVERNANCE_UI"), "/workbench_bg.wasm"));
+const BINDINGS: &str = include_str!(concat!(env!("GOVERNANCE_UI"), "/workbench.js"));
 fn matches(headers: &HeaderMap, key: &str, expected: &str) -> bool {
     let mut values = headers.get_all(key).iter();
     values
@@ -128,13 +103,17 @@ async fn handle(app: &App, req: Request) -> std::result::Result<Response, Status
             return Ok(axum::response::Redirect::temporary("/panel/").into_response());
         }
         if url == "/panel/" {
-            return Ok(axum::response::Html(app.index.clone()).into_response());
+            return Ok(axum::response::Html(include_str!("../ui/index.html")).into_response());
         }
-        let content = static_file(url).ok_or(Code::NOT_FOUND)?;
-        let mime = if url.ends_with(".css") {
-            "text/css; charset=utf-8"
-        } else {
-            "text/javascript; charset=utf-8"
+        let (mime, content): (&str, &'static [u8]) = match url {
+            "/panel/workbench_bg.wasm" => ("application/wasm", WASM),
+            "/panel/workbench.js" => ("text/javascript; charset=utf-8", BINDINGS.as_bytes()),
+            "/panel/start.js" => (
+                "text/javascript; charset=utf-8",
+                b"import init from './workbench.js'; await init();",
+            ),
+            "/panel/ui.css" => ("text/css; charset=utf-8", include_bytes!("../ui/ui.css")),
+            _ => return Err(Code::NOT_FOUND),
         };
         return Ok(([("content-type", mime)], content).into_response());
     }
@@ -191,7 +170,7 @@ async fn dispatch(State(app): State<Arc<App>>, req: Request<Body>) -> Response {
     });
     for (name, value) in [("cache-control","no-store"), ("referrer-policy","no-referrer"),
         ("x-content-type-options","nosniff"), ("x-frame-options","DENY"), ("cross-origin-resource-policy","same-origin"),
-        ("content-security-policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")] {
+        ("content-security-policy", "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'none'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")] {
         response.headers_mut().insert(name, value.parse().unwrap());
     }
     response
@@ -205,24 +184,12 @@ async fn bind(ws: Workspace, managed: bool) -> Result<(TcpListener, Arc<App>, St
         .map_err(|_| "socket error")?
         .to_string();
     let token = random()?;
-    let index = asset!("plugin/renderer/index.html")
-        .replace("<body>", "<body data-local-console=\"true\">")
-        .replace(
-            "</head>",
-            "<link rel=\"stylesheet\" href=\"/console/console.css\"></head>",
-        )
-        .replacen(
-            "<script src=",
-            "<script src=\"/console/bridge.js\"></script><script src=",
-            1,
-        );
     let url = format!("http://{host}/panel/#{token}");
     let app = Arc::new(App {
         ws,
         host,
         token,
         slots: Semaphore::new(8),
-        index,
         leases: managed.then(|| {
             Mutex::new(Leases {
                 tabs: HashMap::new(),
