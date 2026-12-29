@@ -9,6 +9,7 @@ node_modules/
 /build/
 /scripts/rust/target/
 /scripts/rust/ui/target/
+/scripts/rust/desktop/target/
 /target/
 
 # Generated local behavior verification; re-run in each workspace, never publish.

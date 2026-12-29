@@ -215,6 +215,32 @@ pub async fn serve(ws: Workspace) -> Result<()> {
         .map_err(|_| "service failed")
 }
 
+// Private child transport: keep the service alive only while the host owns stdin and a lease.
+pub async fn pi_serve(ws: Workspace) -> Result<()> {
+    use std::io::{IsTerminal, Read};
+    if std::io::stdin().is_terminal() {
+        return Err("host pipe required");
+    }
+    let (listener, app, url) = bind(ws, true).await?;
+    let (tx, mut rx) = tokio::sync::oneshot::channel();
+    std::thread::spawn(move || {
+        let _ = std::io::stdin().read(&mut [0]);
+        let _ = tx.send(());
+    });
+    println!("{url}");
+    std::io::stdout()
+        .flush()
+        .map_err(|_| "owner disconnected")?;
+    let service = axum::serve(
+        listener,
+        Router::new().fallback(dispatch).with_state(app.clone()),
+    );
+    tokio::select! {
+        result=async {service.await}=>result.map_err(|_|"service failed"),
+        _=async {loop {if !matches!(rx.try_recv(),Err(tokio::sync::oneshot::error::TryRecvError::Empty)) || app.leases.as_ref().unwrap().lock().map_or(true,|mut l|l.expired()){break;}tokio::time::sleep(Duration::from_millis(250)).await;}}=>{app.closed.store(true,Ordering::Release);Ok(())}
+    }
+}
+
 pub struct Owner {
     app: Arc<App>,
     url: String,

@@ -95,6 +95,7 @@ async fn main() -> Result<()> {
     let ws = Workspace::new(PathBuf::from(&args[1]))?;
     match args[2].as_str() {
         "--serve" => http::serve(ws).await?,
+        "--pi-serve" => http::pi_serve(ws).await?,
         "--status" => println!("{}", ws.snapshot()?["state"]),
         "--project" => println!("{}", project::read(&ws, true)?),
         "--mcp" => protocol::stdio(&ws).await?,

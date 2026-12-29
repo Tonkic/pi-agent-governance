@@ -1,6 +1,6 @@
 # Rust 原生版与 GitHub 云构建
 
-Windows x64 原生预览版 `0.15.0-alpha.2` 从 `scripts/rust/` 构建。下载的单个 EXE 不依赖 Node、Cargo、源码目录或已安装的 PI 插件。Git 功能需 PATH 中有可信 Git。仅在可信本地项目使用。
+Windows x64 原生预览版 `0.15.0-alpha.3` 从 `scripts/rust/` 构建。下载的单个 EXE 不依赖 Node、Cargo、源码目录或已安装的 PI 插件。Git 功能需 PATH 中有可信 Git。仅在可信本地项目使用。
 
 ## 云端构建、本地下载
 
@@ -30,8 +30,15 @@ $dest = Join-Path $env:LOCALAPPDATA "AgentGovernance\$commit"
 
 支持 stdio MCP 的客户端可将 `command` 设为已校验的 `governance.exe` 绝对路径，`args` 设为 `["--workspace", "D:/work/project", "--mcp"]`。不同项目单独配置，勿与旧服务重复注册。
 
+## PI-Desktop 原生预览包
+
+- 云端从 `scripts/rust/desktop/` 分别编译宿主与启动面板的 Rust/Wasm，配合 `governance.exe`、原有工具声明和技能，输出 `pi-native-inputs-<提交>-<尝试>`。这份目录不是安装包；只在核验 Actions 来源、摘要与 EXE 一致性后交给 PI-Desktop 官方 `PluginCheck`、`PluginPack`，不手工制包。
+- 使用同一插件 ID，不能与旧版并行注册。安装仅由用户明确操作。要求 Windows x64、支持 Wasm 的宿主和面板、宿主允许调用包内 EXE 及本地 Git。安装前备份原包和治理数据；模拟宿主测试不代表实际安装验收。
+- 主入口仅桥接 PI 回调与包内固定 EXE 路径；Rust 校验调用会话、项目切换和面板修订。宿主调用本地进程不经过宿主文件或命令网关。只在信任项目和程序时授予工具注册、会话元数据、Skill 和浏览器权限。
+- 面板只显示项目、刷新和打开。只允许显式打开私有链接；切换工作区、卸载、管道断开或页面租约到期时回收服务。验证失败不自动回退到旧实现。
+
 ## 兼容边界
 
-服务端、命令和工作台交互逻辑使用 Rust。浏览器仍需 HTML、CSS、Wasm 加载器和生成的 JS 绑定；新 EXE 不加载 `plugin/runtime/renderer` 或 `web/bridge.js`。Markdown 以不可执行的只读内容呈现，外链和图片不加载。原生界面不是旧版逐像素复刻。
+服务端、治理命令、工作台及原生插件交互使用 Rust。浏览器和 PI 宿主仍需 HTML、CSS、JS 加载入口及生成的 Wasm 绑定；原生版不加载 `plugin/runtime/` 或 `web/bridge.js`。近期完成显示 5 条，可展开全部；架构页可切换任务状态流。文档支持字号、专注模式与清单内 Markdown 相对链接；外链和图片不加载，超过 4000 行展示纯文本。界面并非旧版逐像素复刻。
 
 仓库中的 0.14.0 TypeScript 实现、官方 PI-Desktop 插件、Node 回归与兼容分发包仍单独保留；不要把它们当成原生版，也不要在未验证宿主替代入口前删除现用安装。

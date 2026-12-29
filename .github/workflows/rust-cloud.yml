@@ -54,6 +54,19 @@ jobs:
           npm ci --ignore-scripts
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node test/native-browser.cjs build/native/governance.exe
+      - name: Generate and exercise native PI-Desktop inputs (no installer here)
+        shell: pwsh
+        run: |
+          ./scripts/rust/desktop/cloud.ps1 -Bindgen "$env:RUNNER_TEMP/wasm-bindgen-0.2.131-x86_64-pc-windows-msvc/wasm-bindgen.exe"
+          node test/native-desktop.cjs build/pi-native
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node test/native-panel.cjs build/pi-native
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pi-native-inputs-${{ github.sha }}-${{ github.run_attempt }}
+          path: build/pi-native/
+          if-no-files-found: error
+          retention-days: 14
       - name: Bind artifact to the source and run
         shell: pwsh
         run: |

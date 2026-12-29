@@ -33,6 +33,36 @@ fn act(a: &str, id: &str, label: &str) -> String {
         esc(label)
     )
 }
+fn completed(item: &Value) -> &str {
+    item["completedAt"]
+        .as_str()
+        .filter(|d| !d.is_empty())
+        .unwrap_or_else(|| s(&item["acceptance"]["at"]))
+}
+fn acceptance(item: &Value) -> String {
+    let a = &item["acceptance"];
+    if a.is_null() {
+        return String::new();
+    }
+    let state = if a["valid"] != true {
+        "记录已失效"
+    } else if a["passed"] == true {
+        "已通过"
+    } else {
+        "未通过"
+    };
+    format!(
+        "<h3>验收 · {state}</h3><p>{} · {} · {}</p><p>{}</p><pre>{}</pre>",
+        e(&a["method"]),
+        e(&a["reviewer"]),
+        e(&a["at"]),
+        e(&a["conclusion"]),
+        esc(&a["evidence"]
+            .as_str()
+            .map(str::to_owned)
+            .unwrap_or_else(|| a["evidence"].to_string()))
+    )
+}
 pub fn board(v: &Value) -> String {
     if !v["boardError"].is_null() {
         return "<p role='alert'>工作项格式错误，请在宿主中核查。</p>".into();
@@ -44,12 +74,12 @@ pub fn board(v: &Value) -> String {
         .iter()
         .filter(|i| !s(&i["blocker"]).is_empty())
         .count();
-    let pct = 100 * done / count.max(1);
+    let pct = (100 * done + count / 2) / count.max(1);
     let mut html=format!("<div class='stats'><div><small>项目进度</small><strong>{pct}%</strong><progress max='100' value='{pct}'></progress></div><div><small>工作项</small><strong>{count}</strong></div><div><small>已完成</small><strong>{done}</strong></div><div><small>受阻</small><strong>{blocked}</strong></div></div><div class='board'>");
     for (stage, title) in [("todo", "待办"), ("doing", "进行中"), ("done", "已完成")] {
         let mut bucket: Vec<_> = items.iter().filter(|r| r["stage"] == stage).collect();
         if stage == "done" {
-            bucket.sort_by(|a, b| s(&b["completedAt"]).cmp(s(&a["completedAt"])));
+            bucket.sort_by(|a, b| completed(b).cmp(completed(a)));
         }
         let _ = write!(
             html,
@@ -59,7 +89,7 @@ pub fn board(v: &Value) -> String {
         if bucket.is_empty() {
             html.push_str("<p class='empty'>暂无工作项</p>");
         }
-        if stage == "done" && bucket.len() > 6 {
+        if stage == "done" && bucket.len() > 5 {
             html.push_str("<button data-do='all'>查看全部</button>");
         }
         for (index, row) in bucket.into_iter().enumerate() {
@@ -72,18 +102,76 @@ pub fn board(v: &Value) -> String {
             } else {
                 format!("<mark>受阻 · {block}</mark>")
             };
-            let more = if stage == "done" && index >= 6 {
+            let more = if stage == "done" && index >= 5 {
                 "older"
             } else {
                 ""
             };
-            let _=write!(html,"<button class='card {more}' data-filter='{id} {title} {desc} {block}' data-do='local' data-id='item-{id}'><small>{id}</small><b>{title}</b><span>{desc}</span>{badge}</button><div hidden id='item-{id}'><small>{id} · {stage}</small><h2>{title}</h2><p>{desc}</p>{badge}<ul>{}</ul><p>任务：{} · Git：{} · 架构：{}</p></div>",list(&row["criteria"]),e(&row["taskId"]),e(&row["gitTaskId"]),e(&row["architectureImpact"]));
+            let date = esc(completed(row));
+            let criteria = esc(&row["criteria"].to_string());
+            let impact = e(&row["architectureImpact"]);
+            let _=write!(html,"<button class='card {more}' data-filter='{id} {title} {desc} {block} {criteria} {date} {impact}' data-do='local' data-id='item-{id}'><small>{id}</small><b>{title}</b><span>{desc}</span>{badge}</button><div hidden id='item-{id}'><small>{id} · {stage} · {date}</small><h2>{title}</h2><p>{desc}</p>{badge}<ul>{}</ul><p>任务：{} · Git：{} · 架构：{impact}</p>{}</div>",list(&row["criteria"]),e(&row["taskId"]),e(&row["gitTaskId"]),acceptance(row));
         }
         html.push_str("</section>");
     }
     html + "</div>"
 }
-const SWITCH:&str="<div class='tools'><button data-do='source'>源码架构</button><button data-do='design'>设计方案</button><button data-do='check'>核对来源</button></div>";
+const SWITCH:&str="<div class='tools'><button data-do='source'>源码架构</button><button data-do='design'>设计方案</button><button data-do='workflow'>任务状态流</button><button data-do='check'>核对来源</button></div>";
+pub fn workflow(state: &Value) -> String {
+    use serde_json::json;
+    if state.is_null() {
+        return format!("{SWITCH}<p>当前项目未初始化。</p>");
+    }
+    let nodes = [
+        ("idle", "空闲", "等待明确授权"),
+        ("working", "执行中", "按任务范围工作"),
+        ("verified", "已验证", "核对证据与意图"),
+        ("ready", "可归档", "完成交付门禁"),
+    ]
+    .into_iter()
+    .map(|(id, title, description)| {
+        let current = state["status"] == id;
+        let text = if current {
+            format!(
+                "{} · {} · {} · 后续：{}",
+                s(&state["current"]),
+                rows(&state["blocked"])
+                    .iter()
+                    .map(s)
+                    .collect::<Vec<_>>()
+                    .join(" / "),
+                if state["verification"].is_null() {
+                    "无验证记录"
+                } else {
+                    "已记录验证"
+                },
+                s(&state["followUp"]["id"])
+            )
+        } else {
+            description.to_string()
+        };
+        json!({"id":id,"title":title,"description":text,"files":["STATE.json"],"current":current})
+    })
+    .collect::<Vec<_>>();
+    let edges = [
+        ("idle", "working", "start"),
+        ("working", "verified", "verify"),
+        ("verified", "ready", "gate / close"),
+        ("ready", "idle", "归档"),
+        ("ready", "working", "意图变更"),
+        ("verified", "working", "意图变更"),
+    ]
+    .into_iter()
+    .map(|(from, to, label)| json!({"from":from,"to":to,"label":label}))
+    .collect::<Vec<_>>();
+    format!(
+        "{SWITCH}<p>{} · {}</p>{}<h3>下一步</h3><ul>{}</ul>",
+        e(&state["task"]),
+        e(&state["goal"]),
+        graph(&json!({"title":"任务状态流","nodes":nodes,"edges":edges})),
+        list(&state["next"])
+    )
+}
 pub fn source(v: &Value) -> String {
     let g = &v["architecture"];
     if g.is_null() {
@@ -177,7 +265,11 @@ fn graph(g: &Value) -> String {
     for n in nodes {
         let id = s(&n["id"]);
         let (x, y) = pos[id];
-        let title = e(&n["title"]);
+        let title = if n["current"] == true {
+            format!("● 当前 · {}", e(&n["title"]))
+        } else {
+            e(&n["title"])
+        };
         let desc = e(&n["description"]);
         let _=write!(html,"<button style='left:{x}px;top:{y}px' class='node' data-do='local' data-id='node-{id}' data-filter='{title} {id} {desc}'><small>{id}</small><b>{title}</b></button><div hidden id='node-{id}'><h2>{title}</h2><p>{desc}</p><ul>{}</ul>",list(&n["files"]));
         for edge in edges.iter().filter(|r| r["from"] == id || r["to"] == id) {
@@ -389,21 +481,77 @@ pub fn documents(v: &Value) -> String {
     }
     html
 }
-pub fn reader(v: &Value) -> String {
+fn local_link(current: &str, target: &str, files: &HashSet<String>) -> Option<(String, String)> {
+    if target.is_empty()
+        || target.starts_with('/')
+        || target.contains(['\\', ':', '?', '%'])
+        || target.chars().any(char::is_control)
+    {
+        return None;
+    }
+    let (path, fragment) = target.split_once('#').unwrap_or((target, ""));
+    let mut parts: Vec<_> = current.split('/').collect();
+    if !path.is_empty() {
+        parts.pop();
+        for part in path.split('/') {
+            match part {
+                "." => (),
+                ".." => {
+                    parts.pop()?;
+                }
+                "" => return None,
+                _ => parts.push(part),
+            }
+        }
+    }
+    let name = parts.join("/");
+    files
+        .contains(&name)
+        .then(|| (name, fragment.to_lowercase()))
+}
+pub fn reader(v: &Value, files: &HashSet<String>) -> String {
     use pulldown_cmark::{html, Event, Options, Parser, Tag, TagEnd};
     // Repository text is untrusted. Never forward raw HTML, hrefs, images or embedded attributes.
     let mut body = String::new();
     let mut toc = String::new();
     let mut heading = None;
     let mut index = 0;
+    if s(&v["content"]).lines().count() > 4000 {
+        return format!(
+            "<small>{}</small><pre>{}</pre>",
+            e(&v["path"]),
+            e(&v["content"])
+        );
+    }
+    let mut link_open = false;
+    let mut anchors = HashSet::new();
     let events = Parser::new_ext(
         s(&v["content"]),
         Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH,
     )
     .filter_map(|ev| match ev {
         Event::Html(t) | Event::InlineHtml(t) => Some(Event::Text(t)),
-        Event::Start(Tag::Link { .. } | Tag::Image { .. })
-        | Event::End(TagEnd::Link | TagEnd::Image) => None,
+        Event::Start(Tag::Link { dest_url, .. }) => {
+            let (path, anchor) = local_link(s(&v["path"]), &dest_url, files)?;
+            link_open = true;
+            let kind = if path == s(&v["path"]) {
+                "anchor"
+            } else {
+                "doc"
+            };
+            Some(Event::Html(
+                format!(
+                    "<button class='link' data-do='{kind}' data-id='{}' data-path='{}'>",
+                    esc(&anchor),
+                    esc(&path)
+                )
+                .into(),
+            ))
+        }
+        Event::End(TagEnd::Link) => {
+            std::mem::take(&mut link_open).then(|| Event::Html("</button>".into()))
+        }
+        Event::Start(Tag::Image { .. }) | Event::End(TagEnd::Image) => None,
         Event::Start(Tag::Heading { level, .. }) => {
             index += 1;
             heading = Some(String::new());
@@ -413,7 +561,26 @@ pub fn reader(v: &Value) -> String {
         }
         Event::End(TagEnd::Heading(level)) => {
             if let Some(title) = heading.take() {
-                toc += &act("jump", &format!("heading-{index}"), &title);
+                let slug = title
+                    .to_lowercase()
+                    .split_whitespace()
+                    .collect::<Vec<_>>()
+                    .join("-")
+                    .chars()
+                    .filter(|c| c.is_alphanumeric() || matches!(c, '-' | '_'))
+                    .collect::<String>();
+                let mut anchor = slug.clone();
+                let mut n = 0;
+                while !anchors.insert(anchor.clone()) {
+                    n += 1;
+                    anchor = format!("{slug}-{n}");
+                }
+                let _ = write!(
+                    toc,
+                    "<button data-do='jump' data-anchor='{}' data-id='heading-{index}'>{}</button>",
+                    esc(&anchor),
+                    esc(&title)
+                );
             }
             Some(Event::Html(format!("</{level}>").into()))
         }
@@ -425,5 +592,5 @@ pub fn reader(v: &Value) -> String {
         }
     });
     html::push_html(&mut body, events);
-    format!("<small>{}</small><details><summary>本页目录</summary>{toc}</details><article>{body}</article>",e(&v["path"]))
+    format!("<small>{}</small><div class='tools'><button data-do='font' data-id='-1'>字号 −</button><button data-do='font' data-id='1'>字号 +</button><button data-do='focus'>专注阅读</button></div><details><summary>本页目录</summary>{toc}</details><article>{body}</article>",e(&v["path"]))
 }

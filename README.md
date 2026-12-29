@@ -2,9 +2,9 @@
 
 一个只读浏览器工作台，供 **Antigravity**、**PI-Desktop**、Codex、Claude Code 与 Pi 共用。在浏览器查看工作看板、项目架构、Git 和项目文档；在原 AI 会话里开发并同步维护文档。
 
-**Windows x64 · Rust / Wasm `0.15.0-alpha.2`**：按 [云构建与下载](docs/ops/rust-cloud.md) 从 GitHub Actions 取得校验后的 `governance.exe`，无需本地编译或安装依赖。运行 `governance.exe --workspace D:\work\project --serve`，或将最后一个参数换成 `--mcp` 接入宿主。
+**Windows x64 · Rust / Wasm `0.15.0-alpha.3`**：按 [云构建与下载](docs/ops/rust-cloud.md) 获取校验后的 `governance.exe` 或了解原生 PI-Desktop 预览包。无需本机编译。独立运行 `governance.exe --workspace D:\work\project --serve`，或换用 `--mcp` 接入宿主。
 
-以下为兼容版说明：`io.github.tonkic.agent-governance` · **0.14.0**。PI-Desktop 插件与原生 EXE 是不同产物。
+以下为旧版兼容说明：`io.github.tonkic.agent-governance` · **0.14.0**。原生预览插件复用相同 ID，请勿重复安装。
 
 ## 快速上手
 

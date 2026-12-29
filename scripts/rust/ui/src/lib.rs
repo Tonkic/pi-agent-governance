@@ -17,6 +17,7 @@ thread_local! {
  static GENERATION:Cell<u64>=const {Cell::new(0)};
  static DETAIL:Cell<u64>=const {Cell::new(0)};
  static ZOOM:Cell<i32>=const {Cell::new(100)};
+ static FONT:Cell<i32>=const {Cell::new(17)};
  static DRAG:Cell<Option<(i32,i32,i32,i32)>>=const {Cell::new(None)};
 }
 fn win() -> web_sys::Window {
@@ -43,6 +44,9 @@ fn listener(
 }
 async fn api(channel: &str, payload: Value) -> Result<Value> {
     let opts = RequestInit::new();
+    if channel == "lease" && payload["event"] == "leave" {
+        js_sys::Reflect::set(&opts, &"keepalive".into(), &JsValue::TRUE)?;
+    }
     opts.set_method("POST");
     opts.set_body(&JsValue::from_str(
         &json!({"channel":format!("governance.{channel}"),"payload":payload}).to_string(),
@@ -92,6 +96,11 @@ fn close() {
 }
 fn show(html: &str) {
     el("contents").set_inner_html(html);
+    let _ = el("progress").set_attribute("value", "0");
+    if !html.contains("<article>") {
+        let _ = el("detail").class_list().remove_1("focus");
+    }
+    font(0);
     el("contents").set_scroll_top(0);
     if !dialog().open() {
         let _ = dialog().show_modal();
@@ -141,9 +150,10 @@ fn zoom(delta: i32) {
         });
     }
 }
-async fn load(view: &str, offset: usize) -> Result<String> {
+async fn load(view: &str, offset: usize, gen: u64) -> Result<String> {
     match view {
         "board" => Ok(views::board(&api("project", json!({})).await?)),
+        "workflow" => Ok(views::workflow(&api("snapshot", json!({})).await?["state"])),
         "source" | "check" => Ok(views::source(
             &api("project", json!({"checkSources":view=="check"})).await?,
         )),
@@ -156,7 +166,9 @@ async fn load(view: &str, offset: usize) -> Result<String> {
                 args["revision"] = json!(revision());
             }
             let v = api("gitHistory", args).await?;
-            REV.with(|r| *r.borrow_mut() = s(&v["revision"]).into());
+            if GENERATION.with(Cell::get) == gen {
+                REV.with(|r| *r.borrow_mut() = s(&v["revision"]).into());
+            }
             Ok(views::git(&v))
         }
         "docs" => Ok(views::documents(
@@ -170,7 +182,7 @@ fn navigate(view: &str, offset: usize) {
     let gen = GENERATION.with(tick);
     PAGE.with(|p| *p.borrow_mut() = view.into());
     let section = match view {
-        "check" | "design" => "source",
+        "check" | "design" | "workflow" => "source",
         v => v,
     };
     for (k, title) in [
@@ -192,7 +204,7 @@ fn navigate(view: &str, offset: usize) {
     win().scroll_to_with_x_and_y(0., 0.);
     let view = view.to_string();
     spawn_local(async move {
-        let result = load(&view, offset).await;
+        let result = load(&view, offset, gen).await;
         if GENERATION.with(Cell::get) != gen {
             return;
         }
@@ -203,6 +215,56 @@ fn navigate(view: &str, offset: usize) {
         filter();
     });
 }
+fn font(delta: i32) {
+    FONT.with(|n| {
+        n.set((n.get() + delta).clamp(16, 20));
+        let _ = el("contents").set_attribute("style", &format!("--font:{}px", n.get()));
+    });
+}
+fn elements(selector: &str) -> Vec<Element> {
+    let Ok(nodes) = doc().query_selector_all(selector) else {
+        return Vec::new();
+    };
+    (0..nodes.length())
+        .filter_map(|i| nodes.item(i))
+        .map(|e| e.unchecked_into())
+        .collect()
+}
+fn anchor(id: &str) {
+    if id.is_empty() {
+        el("contents").set_scroll_top(0);
+        return;
+    }
+    if let Some(h) = elements("#contents [data-anchor]")
+        .iter()
+        .find(|b| b.get_attribute("data-anchor").as_deref() == Some(id))
+        .and_then(|b| b.get_attribute("data-id"))
+        .and_then(|i| doc().get_element_by_id(&i))
+    {
+        h.scroll_into_view();
+    }
+}
+fn local(id: &str) {
+    let Some(v) = doc().get_element_by_id(id) else {
+        return;
+    };
+    let mut html = v.inner_html();
+    if id.starts_with("item-") {
+        let ids: Vec<_> = elements("#main .card:not([hidden])")
+            .iter()
+            .filter(|b| b.unchecked_ref::<web_sys::HtmlElement>().offset_width() > 0)
+            .filter_map(|b| b.get_attribute("data-id"))
+            .collect();
+        if let Some(i) = ids.iter().position(|k| k == id) {
+            for (j, label) in [(i.wrapping_sub(1), "上一项"), (i + 1, "下一项")] {
+                if let Some(k) = ids.get(j) {
+                    html += &format!("<button data-do='local' data-id='{k}'>{label}</button>");
+                }
+            }
+        }
+    }
+    show(&html);
+}
 fn inspect(kind: String, id: String, path: String) {
     let key = DETAIL.with(tick);
     show("<p>读取中…</p>");
@@ -210,7 +272,15 @@ fn inspect(kind: String, id: String, path: String) {
         let result = match kind.as_str() {
             "doc" => api("documents", json!({"action":"read","path":path}))
                 .await
-                .map(|v| views::reader(&v)),
+                .map(|v| {
+                    views::reader(
+                        &v,
+                        &elements("#main .doc")
+                            .iter()
+                            .filter_map(|b| b.get_attribute("data-path"))
+                            .collect(),
+                    )
+                }),
             "commit" => api(
                 "gitHistory",
                 json!({"action":"detail","sha":id,"revision":revision()}),
@@ -230,6 +300,9 @@ fn inspect(kind: String, id: String, path: String) {
                 &result
                     .unwrap_or_else(|_| "<p role='alert'>读取被拒绝，刷新页面后重试。</p>".into()),
             );
+            if kind == "doc" {
+                anchor(&id);
+            }
         }
     });
 }
@@ -244,13 +317,16 @@ fn click(e: Event) {
     let id = attr("data-id");
     let action = attr("data-do");
     match action.as_str(){
- "board"|"source"|"design"|"check"|"docs"|"git"=>navigate(&action,id.parse().unwrap_or(0)),
+ "board"|"source"|"design"|"workflow"|"check"|"docs"|"git"=>navigate(&action,id.parse().unwrap_or(0)),
  "refresh"=>navigate(&page(),0),"close"=>close(),
  "zoom"=>zoom(id.parse().unwrap_or(0)),
  "theme"=>{let body=el("app");let next=if body.get_attribute("data-theme").as_deref()==Some("dark"){"light"}else{"dark"};let _=body.set_attribute("data-theme",next);if let Ok(Some(st))=win().local_storage(){let _=st.set_item("theme",next);}},
  "help"=>show("<h2>键盘与导航</h2><p>1–4 切换视图 · / 搜索 · R 刷新 · Esc 关闭 · ? 帮助</p><p>架构图可拖动、缩放并点选模块。所有项目操作都留在原会话进行。</p>"),
  "all"=>{let _=el("main").class_list().toggle("all");b.set_text_content(Some(if el("main").class_list().contains("all"){"收起"}else{"查看全部"}));},
- "local"=>{if let Some(v)=doc().get_element_by_id(&id){show(&v.inner_html());}},
+ "local"=>local(&id),
+ "font"=>font(id.parse().unwrap_or(0)),
+ "focus"=>{let _=el("detail").class_list().toggle("focus");},
+ "anchor"=>anchor(&id),
  "copy"=>{let _=win().navigator().clipboard().write_text(&id);},
  "doc"|"commit"|"diff"=>inspect(action,id,attr("data-path")),
  "jump"=>{if let Some(h)=doc().get_element_by_id(&id){h.scroll_into_view();}},
