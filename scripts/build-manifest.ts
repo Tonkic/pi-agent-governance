@@ -21,6 +21,8 @@ en.safetyNotes += ' Board stages are todo/doing/done with no separate acceptance
 zh.safetyNotes += ' 看板只有待办/进行中/已完成，没有独立验收任务；会话结束或移动卡片不证明测试通过。通过agent.prompt.inject提供按需架构Skill；设计草案和确认基线独立于源码架构，确认由调用方声明，不是身份认证或实现授权。Agent工具权限仍由宿主管理。';
 en.safetyNotes += ' ui.panel and ui.view expose only the same lightweight launcher: project connection status and an explicit Open browser button. No embedded workbench, automatic browser opening, model controls or project edits. Its bridge accepts only status and confirmed open with a current project revision.';
 zh.safetyNotes += ' ui.panel和ui.view仅提供同一轻量入口：项目连接状态与显式打开浏览器按钮，不内嵌工作台、不自动打开浏览器、不提供模型控制或项目编辑。入口桥接仅接受状态及绑定当前项目版本的确认打开。';
+en.safetyNotes += ' Super Agent saves local engineering records and v1 backups under ~/.pi-agent-governance. SessionTask calls are mediated by the current conversation, not a background service.';
+zh.safetyNotes += ' Super Agent 在用户主目录 .pi-agent-governance 保存工程记录与 v1 备份。主会话按 Skill 调用 SessionTask，不是常驻服务。';
 const manifest = {
   schemaVersion: 1, id: 'io.github.tonkic.agent-governance', ...en, version: require('../../package.json').version,
   i18n: { en, 'zh-CN': zh }, main: 'main.js',

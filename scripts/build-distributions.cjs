@@ -8,7 +8,7 @@ const { execFileSync } = require('node:child_process');
 const { fullSha, gitAt, safeFile, containsCredential, clean } = require('./release-safety.cjs');
 const pluginId = 'io.github.tonkic.agent-governance';
 const sharedModules = ['core', 'governance-contract', 'task-state', 'workspace-store', 'git', 'project', 'design', 'behaviors', 'tool', 'panel', 'documents', 'browser', 'browser-open', 'workbench', 'workbench-tool', 'git-history', 'collaboration', 'collaboration-program', 'collaboration-cli'];
-sharedModules.push('engineering', 'execution', 'portfolio');
+sharedModules.push('engineering', 'execution', 'portfolio', 'session-adapter');
 const consoleFiles = ['build/web/server.js', 'web/bridge.js', 'web/console.css', 'plugin/renderer/index.html', 'plugin/renderer/tokens.css', 'plugin/renderer/panel.css', 'plugin/renderer/shell.css', 'plugin/renderer/views.css', 'plugin/renderer/documents.css', 'plugin/renderer/help.css', ...['i18n', 'help', 'graph-model', 'graph', 'design', 'shell', 'panel', 'documents', 'git-history'].map(f => `plugin/runtime/renderer/${f}.js`)];
 const skillFiles = ['SKILL.md', 'SOURCE.md', 'LICENSE', ...['README', 'web-and-product', 'transactional', 'realtime-and-storage', 'ai-native', 'agent-and-org', 'embedded-industrial', 'signals', 'glossary'].map(f => `references/${f}.md`)];
 const hostFiles = ['build/mcp/context-hook.js', 'mcp/clients/codex-hooks.json'];

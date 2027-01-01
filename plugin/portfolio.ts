@@ -4,6 +4,7 @@ import { homedir } from 'node:os';
 import { WorkspaceStore } from './workspace-store';
 import { empty, projectView, transition, type Project } from './execution';
 import type { Governance } from './core';
+import { advance, receive } from './session-adapter';
 
 const hash=(s:string)=>createHash('sha256').update(s).digest('hex');
 const local=()=>new WorkspaceStore(homedir());
@@ -45,7 +46,15 @@ export async function runEngineering(g:Governance, command:any) {
       const legacy=new (require('./project').ProjectData)(g).board(board);
       p.legacy={hash:hash(board??''),items:legacy.items};
     }
-    const receipt=transition(p,op,input,g.root,state && state.status!=='idle'?state.scope:undefined);
+    const scope=state && state.status!=='idle'?state.scope:undefined;
+    if(op==='deliver' && (input.gitTaskId || input.commit || p.attempts.some(a=>a.commit && p.tasks.some(t=>t.id===a.task && p.requirements.some(r=>r.id===t.requirement && r.code===input.requirement))))) {
+      const report:any=await g.run({action:'git_status'});
+      const entry=report.tasks.find(t=>t.id===input.gitTaskId && t.worktree===g.root);
+      if(!entry || entry.role!=='coordinator' || entry.dirty || entry.mergeInProgress || !entry.verificationValid || entry.head!==input.commit || entry.verification?.head!==entry.head)
+        throw Error('Delivery needs verified, clean coordinator HEAD');
+      input.evidence=String(input.evidence??'')+' · '+entry.verification.evidence;
+    }
+    const receipt=op==='advance'?advance(p,input,g.root,scope):op==='receive'?receive(p,input,g.root):transition(p,op,input,g.root,scope);
     if(op==='architecture') {
       const files=[...new Set(p.nodes.filter(n=>n.kind==='actual').flatMap(n=>n.files))];
       const fingerprints=Object.create(null);

@@ -8,6 +8,7 @@ const promises_1 = require("node:fs/promises");
 const node_os_1 = require("node:os");
 const workspace_store_1 = require("./workspace-store");
 const execution_1 = require("./execution");
+const session_adapter_1 = require("./session-adapter");
 const hash = (s) => (0, node_crypto_1.createHash)('sha256').update(s).digest('hex');
 const local = () => new workspace_store_1.WorkspaceStore((0, node_os_1.homedir)());
 async function optional(store, file) {
@@ -68,7 +69,15 @@ async function runEngineering(g, command) {
             const legacy = new (require('./project').ProjectData)(g).board(board);
             p.legacy = { hash: hash(board ?? ''), items: legacy.items };
         }
-        const receipt = (0, execution_1.transition)(p, op, input, g.root, state && state.status !== 'idle' ? state.scope : undefined);
+        const scope = state && state.status !== 'idle' ? state.scope : undefined;
+        if (op === 'deliver' && (input.gitTaskId || input.commit || p.attempts.some(a => a.commit && p.tasks.some(t => t.id === a.task && p.requirements.some(r => r.id === t.requirement && r.code === input.requirement))))) {
+            const report = await g.run({ action: 'git_status' });
+            const entry = report.tasks.find(t => t.id === input.gitTaskId && t.worktree === g.root);
+            if (!entry || entry.role !== 'coordinator' || entry.dirty || entry.mergeInProgress || !entry.verificationValid || entry.head !== input.commit || entry.verification?.head !== entry.head)
+                throw Error('Delivery needs verified, clean coordinator HEAD');
+            input.evidence = String(input.evidence ?? '') + ' · ' + entry.verification.evidence;
+        }
+        const receipt = op === 'advance' ? (0, session_adapter_1.advance)(p, input, g.root, scope) : op === 'receive' ? (0, session_adapter_1.receive)(p, input, g.root) : (0, execution_1.transition)(p, op, input, g.root, scope);
         if (op === 'architecture') {
             const files = [...new Set(p.nodes.filter(n => n.kind === 'actual').flatMap(n => n.files))];
             const fingerprints = Object.create(null);

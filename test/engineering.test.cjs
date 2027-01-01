@@ -75,3 +75,32 @@ test('migration failure is atomic; verified legacy bytes retained; stale writer 
   await assert.rejects(g.run({action:'board_create',id:'duplicate',expectedRevision:view.revision}),/read only/);
   await g.write(file,original+' ');await assert.rejects(run(),/Legacy board changed/);
 });
+test('PI batch dispatch: budget, interruption, verified message identity, dedup and stale replay',async t=>{
+  const {run}=await fixture(t);await run('plan',cli);await run('limits',{limit:2,budget:5});
+  assert.deepEqual((await run('advance',{capacity:2})).dispatches,[]);
+  const batch=await run('advance',{capacity:2,estimate:3,model:'fixture'});
+  assert.equal(batch.dispatches.length,1);const {task,attempt,dispatch}=batch.dispatches[0];
+  assert.equal(dispatch.idempotencyKey,attempt);assert.equal(dispatch.notifyOnCompletion,true);
+  assert.match(dispatch.task,/只读/);assert.equal(dispatch.model,'fixture');
+  assert.deepEqual((await run('advance',{capacity:2,estimate:3})).dispatches,[]);
+  const worker={sessionId:'session',messageId:'delivery',turnId:'turn',status:'interrupted'};
+  await run('bind',{task,attempt,...worker});
+  const message={kind:'task',targetSessionId:'session',id:'delivery',turnId:'turn',status:'interrupted'};
+  const input={ready:true,worker,message};
+  assert.equal((await run('receive',input)).tasks[0].status,'unknown');
+  await assert.rejects(run('receive',{...input,worker:{...worker,messageId:'wrong'}}),/inconsistent/);
+  worker.status=message.status='completed';message.result='final report';
+  const reported=await run('receive',input);assert.equal(reported.tasks[0].status,'verifying');
+  assert.equal((await run('receive',input)).revision,reported.revision);
+  await run('review',{task,attempt,passed:false,reason:'case missing',review:'revise',evidence:'test'});
+  await run('retry',{task,reason:'new case'});assert.equal((await run('receive',input)).ignored,'stale');
+});
+test('same-layer calls and fictitious sources fail; concurrent writes cannot both win', async t=>{
+  const {run}=await fixture(t);const {revision}=await run('plan',web);
+  const item={id:'order',group:'order',title:'Order',description:'Orders',kind:'target',layer:0,deps:['order']};
+  await assert.rejects(run('architecture',{nodes:[item]}),/dependency/);
+  await assert.rejects(run('architecture',{nodes:[{...item,kind:'actual',files:['missing.js'],deps:[]}]}),/ENOENT/);
+  const results=await Promise.allSettled(['block','cancel'].map(op=>run(op,{task:'T001',reason:'test'},revision)));
+  assert.equal(results.filter(r=>r.status==='fulfilled').length,1);
+  assert.equal((await run()).tasks[2].status,'blocked');
+});
