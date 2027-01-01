@@ -1,0 +1,13 @@
+{"nodes":[
+{"id":"planning","title":"规划需求与任务","description":"将主会话整理的目标转为工程任务。","term":"工程任务是一次可验收的工作，不是架构模块。","layer":0,"group":"planning","kind":"actual","files":["plugin/engineering.ts"],"deps":["graph","records"]},
+{"id":"delivery","title":"协调执行与交付","description":"按前置验收和资源调度，区分报告和交付。","term":"尝试是一次独立的执行记录。","layer":0,"group":"delivery","kind":"actual","files":["plugin/execution.ts"],"deps":["records","verify"]},
+{"id":"observe","title":"查看工程进展","description":"在本机只读工作台追踪任务、架构和证据。","layer":0,"group":"observe","kind":"actual","files":["plugin/renderer/super.ts"],"deps":["snapshot","records"]},
+{"id":"graph","title":"前置关系计算","description":"缺失检测、拓扑分层与可达闭包。","layer":1,"group":"planning","kind":"actual","files":["plugin/engineering.ts"],"deps":["sort"]},
+{"id":"records","title":"工程记录存取","description":"多个业务共享同一份工程快照与旧数据归档。","layer":1,"group":"delivery","kind":"actual","files":["plugin/portfolio.ts"],"deps":["atomic"]},
+{"id":"verify","title":"交付核验","description":"核对版本、验收证据与提交。","layer":1,"group":"delivery","kind":"actual","files":["plugin/execution.ts"],"deps":["git"]},
+{"id":"snapshot","title":"只读数据投影","description":"只允许经过白名单和路径检查的查询。","layer":1,"group":"observe","kind":"actual","files":["plugin/panel.ts","plugin/project.ts"],"deps":["browser"]},
+{"id":"sort","title":"入度分层算法","description":"逐层移除入度为零的任务。","layer":2,"group":"planning","kind":"actual","files":["plugin/engineering.ts"],"deps":[]},
+{"id":"atomic","title":"本机原子存储","description":"文件锁和同目录原子替换。","layer":2,"group":"delivery","kind":"actual","files":["plugin/workspace-store.ts"],"deps":[]},
+{"id":"git","title":"受管提交验证","description":"通过 Git worktree 登记实际测试提交。","layer":2,"group":"delivery","kind":"actual","files":["plugin/git.ts"],"deps":[]},
+{"id":"browser","title":"本机浏览器服务","description":"回环地址与隔离令牌。","layer":2,"group":"observe","kind":"actual","files":["plugin/browser.ts"],"deps":[]}
+]}

@@ -86,6 +86,7 @@ async function load(checkSources = false) {
   resetDesign();
   resetCompletedHistory(false);
   projectSnapshot = null;
+  if (typeof superView !== 'undefined') superView.clear();
   renderWorkbenchSummary(true);
   if ($('item-sheet').open) $('item-sheet').close();
   $('architecture-reminder').hidden = true;
@@ -112,6 +113,7 @@ async function load(checkSources = false) {
       if (!current()) return;
       if (data.workspace !== snapshot.workspace) throw Error(t('switched'));
       projectSnapshot = data;
+      if (data.engineering) highlightNavigation();
       if (data.boardError) notify(t('boardError', data.boardError), true);
       renderBoard();
     } catch (error) {

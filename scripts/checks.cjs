@@ -29,7 +29,7 @@ function commands(plan) {
   }
   if (plan.full || groups.includes('browser')) {
     // This runs browser.cjs ONCE and retains its source-bound behavior evidence.
-    result.push(['scripts/check-behaviors.cjs'], ['test/web-browser.cjs'], ['test/workbench-browser.cjs'], ['test/entry-browser.cjs']);
+    result.push(['scripts/check-behaviors.cjs'], ['test/web-browser.cjs'], ['test/workbench-browser.cjs'], ['test/entry-browser.cjs'], ['test/super-browser.cjs']);
   } else {
     if (groups.includes('reader')) result.push(['scripts/check-browser.cjs', 'reader']);
     if (groups.includes('entry')) result.push(['test/entry-browser.cjs']);

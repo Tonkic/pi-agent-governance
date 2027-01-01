@@ -14,7 +14,9 @@ const skillFiles = ['SKILL.md', 'SOURCE.md', 'LICENSE', ...['README', 'web-and-p
 const hostFiles = ['build/mcp/context-hook.js', 'mcp/clients/codex-hooks.json'];
 const agentSkills = ['SKILL.md','roles.md','protocol.md'].map(name => `skills/super-agent/${name}`);
 hostFiles.push(...agentSkills.map(name => `plugin/${name}`));
+consoleFiles.push('plugin/runtime/renderer/super.js');
 const piFiles = [
+  'renderer/super.ts', 'runtime/renderer/super.js',
   'manifest.json', 'main.js', 'main.ts', 'runtime/main.js',
   'entry-bridge.ts', 'runtime/entry-bridge.js', 'entry/index.html', 'entry/entry.js', 'entry/entry.css',
   ...[...sharedModules, 'operations'].flatMap(f => [`${f}.ts`, `runtime/${f}.js`]),

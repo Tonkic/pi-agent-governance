@@ -60,6 +60,7 @@ function highlightNavigation() {
   });
   if (active === 'architecture') window.dispatchEvent(new Event('resize'));
   if (requested === 'project-overview') $('project-overview').open = true;
+  if (typeof superView !== 'undefined') superView.render();
 }
 function initializeWorkbenchShell() {
   localizeNavigation(); void localeReady.then(() => { initializeContextHelp(); localizeNavigation(); highlightNavigation(); });

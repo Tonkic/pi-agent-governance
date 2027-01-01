@@ -5,7 +5,7 @@ import type { Socket } from 'node:net';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 const { panelInvoke } = require('./panel');
 const MAX_BODY = 1024 * 1024;
-const rendererFiles = ['i18n', 'help', 'graph-model', 'graph', 'design', 'shell', 'panel', 'documents', 'git-history'];
+const rendererFiles = ['i18n', 'help', 'graph-model', 'graph', 'design', 'shell', 'panel', 'super', 'documents', 'git-history'];
 export async function noLinks(file: string) {
   let current = path.resolve(file);
   for (;;) {

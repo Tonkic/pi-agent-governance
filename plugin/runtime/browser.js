@@ -42,7 +42,7 @@ const http = __importStar(require("node:http"));
 const node_crypto_1 = require("node:crypto");
 const { panelInvoke } = require('./panel');
 const MAX_BODY = 1024 * 1024;
-const rendererFiles = ['i18n', 'help', 'graph-model', 'graph', 'design', 'shell', 'panel', 'documents', 'git-history'];
+const rendererFiles = ['i18n', 'help', 'graph-model', 'graph', 'design', 'shell', 'panel', 'super', 'documents', 'git-history'];
 async function noLinks(file) {
     let current = path.resolve(file);
     for (;;) {
