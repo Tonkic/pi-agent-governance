@@ -25,7 +25,7 @@ const manifest = {
   schemaVersion: 1, id: 'io.github.tonkic.agent-governance', ...en, version: require('../../package.json').version,
   i18n: { en, 'zh-CN': zh }, main: 'main.js',
   ui: { panel: 'entry/index.html', title: { en: 'Open browser workbench', 'zh-CN': '打开浏览器工作台' }, width: 480, height: 440 },
-  contributes: { views: [{ id: 'workbench-entry', title: { en: 'Governance workbench', 'zh-CN': '项目治理工作台' }, icon: 'browser', entry: 'entry/index.html', order: 30 }], agentTools: [tool, workbenchTool], skills: [{ id: 'architecture-copilot', path: 'skills/architecture-copilot/SKILL.md' }], commands: [{ id: 'governance.open', title: 'Agent Governance: Open browser workbench / 打开浏览器工作台', keywords: ['governance', '治理', '任务', 'browser'] }] },
+  contributes: { views: [{ id: 'workbench-entry', title: { en: 'Governance workbench', 'zh-CN': '项目治理工作台' }, icon: 'browser', entry: 'entry/index.html', order: 30 }], agentTools: [tool, workbenchTool], skills: [{ id: 'architecture-copilot', path: 'skills/architecture-copilot/SKILL.md' }, { id: 'super-agent', path: 'skills/super-agent/SKILL.md' }], commands: [{ id: 'governance.open', title: 'Agent Governance: Open browser workbench / 打开浏览器工作台', keywords: ['governance', '治理', '任务', 'browser'] }] },
   permissions: ['agent.tool.register', 'desktop.control', 'agent.prompt.inject', 'shell.openExternal', 'ui.panel', 'ui.view'],
   engines: { piDesktop: '>=0.1.0' }, activationEvents: ['onStartup', 'onCommand:governance.open']
 };

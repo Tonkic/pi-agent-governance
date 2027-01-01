@@ -1,24 +1,24 @@
 # PI Agent Governance
 
-一个只读浏览器工作台，供 **Antigravity**、**PI-Desktop**、Codex、Claude Code 与 Pi 共用。在浏览器查看工作看板、项目架构、Git 和项目文档；在原 AI 会话里开发并同步维护文档。
+**Super Agent · 0.16.0**：在当前 AI 对话里提出开发目标，主会话负责整理需求、规划依赖、组织执行、收集验证证据并交付。工作台只读，用户无需建卡。见 [设计与使用](docs/reference/super-agent.md)。
 
 **Windows x64 · Rust / Wasm `0.15.0-alpha.3`**：按 [云构建与下载](docs/ops/rust-cloud.md) 获取校验后的 `governance.exe` 或了解原生 PI-Desktop 预览包。无需本机编译。独立运行 `governance.exe --workspace D:\work\project --serve`，或换用 `--mcp` 接入宿主。
 
-以下为旧版兼容说明：`io.github.tonkic.agent-governance` · **0.14.0**。原生预览插件复用相同 ID，请勿重复安装。
+PI 与 Node MCP 版 `io.github.tonkic.agent-governance` · **0.16.0**。独立原生预览不含工程内核，共用插件身份，请勿重复安装。
 
 ## 快速上手
 
 1. **接入 Antigravity / CLI**：按 [MCP 与 Skill](docs/start/mcp.md) 将 `mcp/clients/antigravity.json` 合并到 `~/.gemini/config/mcp_config.json`。在对话中说“打开当前项目工作台”（自动调用 `governance_ui` 的 `open`）。
 2. **接入 PI-Desktop**：安装 `plugin/dist/` 下的 `.piplug` 包。打开项目后按 **Alt+空格** 搜索“Agent 项目治理”，或按 **Ctrl+Shift+P** 直接打开工作台。
-3. **日常协作**：人在 `docs/` 明确功能与边界，在 [STATE.json](STATE.json) 批准范围；Agent 修改代码、运行测试，并在同一轮更新对应 `docs/`。详见 [面向文档开发](docs/guides/doc-driven.md)。
+3. **日常协作**：例如“用 Super Agent 增加每日任务完成通知，完成后给我测试结果”。沿用项目权限和研发约定。实际多会话依赖 PI SessionTask；无宿主唤醒时仅能在下次接续时核对结果。
 4. **多端协作**：用 `collaboration-cli` 绑定 GitHub 权威分支；本地提交后推送独立分支提 PR。详见 [GitHub 权威协作](docs/guides/collaboration.md)。
 
-## 四大视图
+## 只读工作台
 
 | 视图 | 用途 | 关键特性 |
 | --- | --- | --- |
-| **工作台** | 跟踪三栏任务进度 | 顶部统计微图与完成度环；点击卡片看详情，「查看全部」检索全部完成历史 |
-| **项目架构** | 查看模块职责与设计 | 源码指纹图、可选 ASCII 设计方案与状态流程切换；支持缩放与上下游追踪 |
+| **工程** | 总览、需求、工程 DAG、看板、AI 团队、记录 | 从同一份任务快照追踪执行和交付；未迁移项目保留旧三栏 |
+| **项目架构** | 分层能力、共享模块与源文件 | 业务分区、选择查看跨区关系；旧指纹与设计记录保留 |
 | **Git** | 浏览本地提交历史 | `main` 主轴固定居中，悬停看摘要，点击看父提交与文件差异 |
 | **项目文档** | 分类阅读项目说明 | 按 4 类目录展示中文标题与路径，提供可视化选读卡、阅读进度条与标题搜索 |
 

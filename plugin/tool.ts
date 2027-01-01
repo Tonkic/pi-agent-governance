@@ -21,6 +21,8 @@ module.exports = {
         type: 'string',
         enum: Object.keys(targets)
       },
+      operation: { type: 'string', description: 'Super Agent engineering: snapshot, plan, architecture, limits, reserve, bind, report, review, retry, block, cancel, replan, unknown, reconcile, deliver. Read super-agent/protocol.md first.' },
+      input: { type: 'object', description: 'Engineering data, not authority. All mutations require latest expectedRevision.' },
       expectedRevision: {
         type: 'string',
         description: 'Revision from project_snapshot for project data, or architecture_design_snapshot for design drafts. Binds workspace, STATE and reviewed data.'

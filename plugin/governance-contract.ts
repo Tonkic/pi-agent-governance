@@ -17,6 +17,7 @@ type Graph = {
 };
 type Item = Revision & { id: string; title: string; criteria?: string[]; architectureImpact?: 'unassessed' | 'none' | 'affects' };
 type Fields = {
+  engineering: { operation: string; expectedRevision?: string; input?: Record<string, unknown> };
   init: {}; status: {}; start: TaskSpec | { id?: never };
   progress: { current: string; next: string[]; blocked: string[] };
   context: { layer: Layer; reason?: string; files: string[] };
@@ -50,8 +51,8 @@ export const targets = Object.freeze({
   git_integrate: 'git', git_recover: 'git',
   project_snapshot: 'project', architecture_sources: 'project', architecture_set: 'project',
   architecture_design_snapshot: 'design', architecture_design_begin: 'design', architecture_design_save: 'design',
-  board_create: 'project', board_update: 'project', board_move: 'project'
-} as const satisfies Record<Action, 'state' | 'git' | 'project' | 'design'>);
+  board_create: 'project', board_update: 'project', board_move: 'project', engineering: 'engineering'
+} as const satisfies Record<Action, 'state' | 'git' | 'project' | 'design' | 'engineering'>);
 export type Command<A extends Action = Action> = { [K in A]: { action: K } & Fields[K] }[A];
 // expectedState is internal to the confirmed panel adapter, not part of the public schema.
 export type StateCommand = Command<{ [K in Action]: typeof targets[K] extends 'state' ? K : never }[Action]>

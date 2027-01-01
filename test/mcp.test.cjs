@@ -76,17 +76,19 @@ test('MCP writes share core revisions, locks, workspace binding and source path 
   assert.equal((await a.value({ action: 'project_snapshot' })).board.items.length, 1);
 });
 
-test('canonical Skill resources and two prompts are bounded, portable and traversal-proof', async t => {
+test('canonical Skill resources and three prompts are bounded, portable and traversal-proof', async t => {
   const f = await fixture(t);
   const { resources } = await f.client.listResources();
-  assert.equal(resources.length, 12);
+  assert.equal(resources.length, 15);
+  assert.equal((await f.value({action:'engineering', operation:'snapshot'})).initialized,false);
+  assert.match((await f.client.getPrompt({name:'super-agent'})).messages[0].content.text,/Super Agent/);
   const skillUri = 'governance://skills/architecture-copilot/SKILL.md';
   const source = await fs.readFile(path.join(repo, 'plugin/skills/architecture-copilot/SKILL.md'), 'utf8');
   assert.equal((await f.client.readResource({ uri: skillUri })).contents[0].text, source);
   for (const resource of resources) assert.ok((await f.client.readResource({ uri: resource.uri })).contents[0].text.length);
   for (const uri of [skillUri + '/../STATE.json', 'file:///STATE.json', 'governance://skills/architecture-copilot/%2e%2e/STATE.json'])
     await assert.rejects(f.client.readResource({ uri }), /Unknown Skill resource/);
-  assert.deepEqual((await f.client.listPrompts()).prompts.map(p => p.name), ['architecture-analysis', 'architecture-design']);
+  assert.deepEqual((await f.client.listPrompts()).prompts.map(p => p.name), ['super-agent', 'architecture-analysis', 'architecture-design']);
   for (const name of ['architecture-analysis', 'architecture-design']) {
     const prompt = await f.client.getPrompt({ name });
     assert.ok(prompt.messages[0].content.text.endsWith(source));
@@ -193,7 +195,7 @@ test('real downloadable MCP target installs production-only lock and serves tool
   const f = await fixture(t, path.join(unpack, 'build/mcp/server.js'), unpack);
   installedClient = f.client;
   assert.equal((await f.client.listTools()).tools[0].name, 'governance');
-  assert.equal((await f.client.listResources()).resources.length, 12);
+  assert.equal((await f.client.listResources()).resources.length, 15);
   assert.deepEqual(await fs.readdir(f.root), []);
   await f.value({ action: 'init' });
   assert.equal((await f.value({ action: 'status' })).status, 'idle');

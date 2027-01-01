@@ -12,7 +12,7 @@ exports.targets = Object.freeze({
     git_integrate: 'git', git_recover: 'git',
     project_snapshot: 'project', architecture_sources: 'project', architecture_set: 'project',
     architecture_design_snapshot: 'design', architecture_design_begin: 'design', architecture_design_save: 'design',
-    board_create: 'project', board_update: 'project', board_move: 'project'
+    board_create: 'project', board_update: 'project', board_move: 'project', engineering: 'engineering'
 });
 function isStateCommand(command) {
     return exports.targets[command.action] === 'state';

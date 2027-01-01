@@ -5,6 +5,8 @@
 
 Shared read-only workbench for Antigravity, PI-Desktop, Codex, Claude Code and Pi. Operate and maintain Docs in the original host session.
 
+优先从对话委托需求，见 [Super Agent 与工程 DAG](reference/super-agent.md)。
+
 ## 1. 快速开始（`start/`）
 
 | 要解决的问题 | 先读 | 深入章节 |

@@ -10,6 +10,7 @@ const docFiles = [
   'guides/git.md',
   'guides/collaboration.md',
   'reference/architecture.md',
+  'reference/super-agent.md',
   'reference/governance.md',
   'reference/project.md',
   'reference/architecture-design.md',

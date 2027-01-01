@@ -38,3 +38,12 @@ T001 + T002 → T003 → T004 ┬→ T005 → T006 ┬→ T008 ─┐
 ```
 
 T010 同时依赖 T006、T007；T008、T009 仅依赖 T006。T008 和 T009 拓扑同列但写范围相交，实际串行。P4 外部消息、后台调度和其他提供方暂不实现。
+
+## 使用与恢复
+
+在 PI 对话加载 `io.github.tonkic.agent-governance/super-agent`，或在 Node MCP 获取 `super-agent` 提示和同名目录的 Skill 资源。示例：“增加一个每日任务完成后的消息通知功能。” 需求整理是当前 AI 的工作，`changes/active/super-agent/notification.json` 是合成 CLI 项目示例，不是自然语言解析器。无需安装第二个模型服务。
+
+1. 主会话调用 `governance` 的 `engineering` 动作，`operation:snapshot` 获取 revision，`operation:plan` 附 `expectedRevision` 和 `input`。具体结构与恢复顺序见包内 `plugin/skills/super-agent/protocol.md`。每次写入都会重新取得项目锁、验证修订并返回新快照。旧版 STATE 已明确限制写入时仍须遵守。
+2. 工程快照保存在用户主目录 `.pi-agent-governance/<工作区路径和文件身份摘要>/project.json`，不随 Git 上传。目录搬迁、不同 worktree 或不同系统用户不共享。限 1 MiB，超限拒写，不自动删历史。仅提交必要的脱敏数据；常见凭据检查不能替代人工判断，未加密，不读取聊天库。
+3. 切换前停止旧写端。首个 plan 先校验 v1 看板，逐字节备份看板和 STATE 到同目录 `.bak` 并核对，再原子落盘。旧卡按原 ID 进入只读历史，不当成已验收 T。首次切换失败时原文件仍有效，排除原因后重试。切换后旧工具拒写旧卡；若旧客户端绕开改写，停机核对两个版本和备份，不能直接用旧文件覆盖新记录。
+4. 重开后读取 recovery，按消息回执和工作区对账。未知尝试占用容量，不自动重派。完成报告必须经主会话核对，合入后对最终组合验证。成本仅在提供真实数值时可知；设置预算时要求估算，不能替代宿主计费上限。

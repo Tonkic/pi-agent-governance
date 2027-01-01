@@ -8,15 +8,19 @@ const { execFileSync } = require('node:child_process');
 const { fullSha, gitAt, safeFile, containsCredential, clean } = require('./release-safety.cjs');
 const pluginId = 'io.github.tonkic.agent-governance';
 const sharedModules = ['core', 'governance-contract', 'task-state', 'workspace-store', 'git', 'project', 'design', 'behaviors', 'tool', 'panel', 'documents', 'browser', 'browser-open', 'workbench', 'workbench-tool', 'git-history', 'collaboration', 'collaboration-program', 'collaboration-cli'];
+sharedModules.push('engineering', 'execution', 'portfolio');
 const consoleFiles = ['build/web/server.js', 'web/bridge.js', 'web/console.css', 'plugin/renderer/index.html', 'plugin/renderer/tokens.css', 'plugin/renderer/panel.css', 'plugin/renderer/shell.css', 'plugin/renderer/views.css', 'plugin/renderer/documents.css', 'plugin/renderer/help.css', ...['i18n', 'help', 'graph-model', 'graph', 'design', 'shell', 'panel', 'documents', 'git-history'].map(f => `plugin/runtime/renderer/${f}.js`)];
 const skillFiles = ['SKILL.md', 'SOURCE.md', 'LICENSE', ...['README', 'web-and-product', 'transactional', 'realtime-and-storage', 'ai-native', 'agent-and-org', 'embedded-industrial', 'signals', 'glossary'].map(f => `references/${f}.md`)];
 const hostFiles = ['build/mcp/context-hook.js', 'mcp/clients/codex-hooks.json'];
+const agentSkills = ['SKILL.md','roles.md','protocol.md'].map(name => `skills/super-agent/${name}`);
+hostFiles.push(...agentSkills.map(name => `plugin/${name}`));
 const piFiles = [
   'manifest.json', 'main.js', 'main.ts', 'runtime/main.js',
   'entry-bridge.ts', 'runtime/entry-bridge.js', 'entry/index.html', 'entry/entry.js', 'entry/entry.css',
   ...[...sharedModules, 'operations'].flatMap(f => [`${f}.ts`, `runtime/${f}.js`]),
   'runtime/web/bridge.js', 'runtime/web/console.css',
   ...skillFiles.map(f => `skills/architecture-copilot/${f}`),
+  ...agentSkills, 'docs/reference/super-agent.md',
   'README.md', ...['README', 'start/mcp', 'start/web-console', 'guides/doc-driven', 'guides/documentation', 'guides/git', 'guides/collaboration', 'reference/architecture', 'reference/governance', 'reference/project', 'reference/architecture-design', 'reference/behavior-workspace', 'ops/development', 'ops/publishing', 'ops/releasing', 'ops/ui-sources'].map(f => `docs/${f}.md`),
   'renderer/index.html', 'renderer/panel.css', 'renderer/views.css', 'renderer/documents.css', 'renderer/tsconfig.json',
   'renderer/tokens.css', 'renderer/shell.css', 'renderer/shell.ts', 'runtime/renderer/shell.js',

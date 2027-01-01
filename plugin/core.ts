@@ -238,6 +238,7 @@ export class Governance extends WorkspaceStore {
       throw Error('Unknown action');
     if (!isStateCommand(a)) {
       switch (targets[a.action]) {
+        case 'engineering': return require('./portfolio').runEngineering(this, a);
         case 'git': return new (require('./git').GitGovernance)(this.root).run(a);
         case 'design': return new (require('./design').ArchitectureDesign)(this).run(a);
         case 'project': return new (require('./project').ProjectData)(this).run(a);

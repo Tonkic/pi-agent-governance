@@ -1,0 +1,99 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.location = location;
+exports.portfolio = portfolio;
+exports.runEngineering = runEngineering;
+const node_crypto_1 = require("node:crypto");
+const promises_1 = require("node:fs/promises");
+const node_os_1 = require("node:os");
+const workspace_store_1 = require("./workspace-store");
+const execution_1 = require("./execution");
+const hash = (s) => (0, node_crypto_1.createHash)('sha256').update(s).digest('hex');
+const local = () => new workspace_store_1.WorkspaceStore((0, node_os_1.homedir)());
+async function optional(store, file) {
+    try {
+        return await store.read(file);
+    }
+    catch (e) {
+        if (e.code !== 'ENOENT')
+            throw e;
+        return null;
+    }
+}
+async function location(g) {
+    const path = await (0, promises_1.realpath)(g.root), info = await (0, promises_1.stat)(path, { bigint: true });
+    return `.pi-agent-governance/${hash(`${process.platform === 'win32' ? path.toLowerCase() : path}:${info.dev}:${info.ino}`)}`;
+}
+async function read(g) {
+    const dir = await location(g), file = dir + '/project.json', store = local();
+    const raw = await optional(store, file), board = await optional(g, '.governance/board.json');
+    const p = raw === null ? (0, execution_1.empty)() : JSON.parse(raw);
+    if (raw !== null && (!p.legacy || hash(board ?? '') !== p.legacy.hash))
+        throw Error('Legacy board changed after migration; reconcile before continuing');
+    const revision = (data) => hash(JSON.stringify([dir, g.expected, board, data]));
+    return { p, raw, board, dir, file, store, revision };
+}
+// Caller holds the repository lock. A browser read never initializes local state.
+async function portfolio(g, checkSources = false) {
+    const { p, raw, revision } = await read(g);
+    if (raw === null)
+        return null;
+    const stale = [];
+    if (checkSources)
+        for (const [file, expected] of Object.entries(p['fingerprints'] ?? {})) {
+            try {
+                if (hash(await g.read(file)) !== expected)
+                    stale.push(file);
+            }
+            catch {
+                stale.push(file);
+            }
+        }
+    return { ...(0, execution_1.projectView)(p), revision: revision(raw), sourcesChecked: checkSources, stale };
+}
+async function runEngineering(g, command) {
+    const op = command.operation, input = command.input ?? {};
+    const execute = async () => {
+        const { p, raw, board, dir, file, store, revision } = await read(g);
+        if (op === 'snapshot')
+            return { ...(0, execution_1.projectView)(p), initialized: raw !== null, revision: revision(raw) };
+        if (command.expectedRevision !== revision(raw))
+            throw Error('Stale engineering revision');
+        if (raw === null && op !== 'plan')
+            throw Error('Start with a plan');
+        const state = g.expected === undefined ? null : await g.state();
+        if (state?.status === 'idle' && op === 'reserve' && p.tasks.find(t => t.code === input.task || t.id === input.task)?.writes.length)
+            throw Error('No authorized write scope');
+        if (raw === null) {
+            const legacy = new (require('./project').ProjectData)(g).board(board);
+            p.legacy = { hash: hash(board ?? ''), items: legacy.items };
+        }
+        const receipt = (0, execution_1.transition)(p, op, input, g.root, state && state.status !== 'idle' ? state.scope : undefined);
+        if (op === 'architecture') {
+            const files = [...new Set(p.nodes.filter(n => n.kind === 'actual').flatMap(n => n.files))];
+            const fingerprints = Object.create(null);
+            for (const f of files)
+                fingerprints[f] = hash(await g.read(f));
+            p['fingerprints'] = fingerprints;
+        }
+        const view = (0, execution_1.projectView)(p), data = JSON.stringify(p);
+        if (Buffer.byteLength(data) > 1024 * 1024)
+            throw Error('Engineering record exceeds 1 MiB; preserve original');
+        if (raw === null)
+            for (const [name, bytes] of [['board', board], ['state', g.expected]]) {
+                if (bytes == null)
+                    continue;
+                const backup = `${dir}/${name}-${hash(bytes)}.bak`;
+                if (await optional(store, backup) === null)
+                    await store.write(backup, bytes, true);
+                if (await store.read(backup) !== bytes)
+                    throw Error('Backup mismatch');
+            }
+        if ((await optional(g, 'STATE.json')) !== (g.expected ?? null) || (await optional(g, '.governance/board.json')) !== board || (await optional(store, file)) !== raw)
+            throw Error('Inputs changed during transaction');
+        if (data !== raw)
+            await store.write(file, data);
+        return { ...view, ...receipt, initialized: true, revision: revision(data) };
+    };
+    return op === 'snapshot' ? g.query(execute) : g.locked(execute);
+}

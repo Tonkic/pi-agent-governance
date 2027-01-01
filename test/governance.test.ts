@@ -186,7 +186,7 @@ test('shared command catalogue preserves the public v1 surface and rejects unkno
   const actions = ['init', 'status', 'start', 'progress', 'context', 'route', 'verify', 'gate', 'close',
     'git_status', 'git_create', 'git_diff', 'git_commit', 'git_verify', 'git_integrate', 'git_recover',
     'project_snapshot', 'architecture_sources', 'architecture_set', 'architecture_design_snapshot',
-    'architecture_design_begin', 'architecture_design_save', 'board_create', 'board_update', 'board_move'];
+    'architecture_design_begin', 'architecture_design_save', 'board_create', 'board_update', 'board_move', 'engineering'];
   assert.deepEqual(Object.keys(targets), actions);
   assert.deepEqual(properties.action.enum, actions);
   assert.deepEqual(properties.layer.enum, layers);

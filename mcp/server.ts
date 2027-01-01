@@ -19,7 +19,8 @@ const skillFiles = ['SKILL.md', 'SOURCE.md', 'LICENSE',
   'references/README.md', 'references/web-and-product.md', 'references/transactional.md',
   'references/realtime-and-storage.md', 'references/ai-native.md', 'references/agent-and-org.md',
   'references/embedded-industrial.md', 'references/signals.md', 'references/glossary.md'];
-const prefix = 'governance://skills/architecture-copilot/';
+const prefix = 'governance://skills/';
+const inventory = [...skillFiles.map(f => 'architecture-copilot/' + f), ...['SKILL.md','protocol.md','roles.md'].map(f => 'super-agent/' + f)];
 
 async function noLinks(file: string) {
   let current = path.resolve(file);
@@ -45,9 +46,9 @@ async function bindWorkspace(args: string[]) {
 async function main() {
   const root = await bindWorkspace(process.argv.slice(2));
   const packageRoot = path.resolve(__dirname, '../..');
-  const skillRoot = path.join(packageRoot, 'plugin/skills/architecture-copilot');
+  const skillRoot = path.join(packageRoot, 'plugin/skills');
   async function readSkill(file: string) {
-    if (!skillFiles.includes(file)) throw new McpError(ErrorCode.InvalidParams, 'Unknown Skill resource');
+    if (!inventory.includes(file)) throw new McpError(ErrorCode.InvalidParams, 'Unknown Skill resource');
     const target = path.join(skillRoot, file);
     await noLinks(target);
     const stat = await fs.stat(target);
@@ -55,7 +56,7 @@ async function main() {
     return fs.readFile(target, 'utf8');
   }
   // Fail closed at startup if the canonical Skill or its fixed reference inventory is missing.
-  for (const file of skillFiles) await readSkill(file);
+  for (const file of inventory) await readSkill(file);
   const validate = new Ajv({ allErrors: false, strict: false }).compile(tool.schema);
   const validateUi = new Ajv({ allErrors: false, strict: false }).compile(workbenchTool.schema);
   const workbench = new BrowserWorkbench({ assetRoot: path.join(packageRoot, 'plugin'), webAssetsRoot: path.join(packageRoot, 'web') });
@@ -87,8 +88,8 @@ async function main() {
       return { isError: true, content: [{ type: 'text', text: 'Governance operation rejected. Check status, task scope, paths, locks and required current revisions. No success is attested.' }] };
     }
   });
-  server.setRequestHandler(ListResourcesRequestSchema, async () => ({ resources: skillFiles.map(file => ({
-    uri: prefix + file, name: file, mimeType: 'text/plain', description: 'Fixed canonical Architecture Copilot Skill/reference; not workspace data'
+  server.setRequestHandler(ListResourcesRequestSchema, async () => ({ resources: inventory.map(file => ({
+    uri: prefix + file, name: file, mimeType: 'text/plain', description: 'Fixed canonical Skill/reference; not workspace data'
   })) }));
   server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
     const uri = request.params.uri;
@@ -97,6 +98,7 @@ async function main() {
     return { contents: [{ uri, mimeType: 'text/plain', text }] };
   });
   const modes = {
+    'super-agent': 'Organize and deliver a request in the current conversation',
     'architecture-analysis': 'current-state analysis mode / 源码现状分析模式. Read source evidence first. Save architecture_set only with explicit authorization and current fingerprints/revision. Never write design drafts or baselines.',
     'architecture-design': 'design proposal mode / 方案设计模式. Use only the explicitly initiated current draft and expectedDraft. Without a draft, request explicit initiation; do not create one automatically. Never overwrite source architecture or confirm a baseline.'
   };
@@ -106,7 +108,7 @@ async function main() {
     if (!Object.hasOwn(modes, name) || Object.keys(request.params.arguments || {}).length)
       throw new McpError(ErrorCode.InvalidParams, 'Unknown prompt or unexpected arguments');
     return { description: modes[name], messages: [{ role: 'user', content: { type: 'text',
-      text: `Apply Architecture Copilot in ${modes[name]}\nRead governance status and project README before proceeding. This prompt grants no write authorization. Stop if the Skill cannot be loaded. References are available through the listed governance:// Skill resources.\n\n${await readSkill('SKILL.md')}`
+      text: `${name === 'super-agent' ? 'Apply Super Agent: ' : 'Apply Architecture Copilot in '}${modes[name]}\nRead governance status and project README before proceeding. This prompt grants no write authorization. Stop if the Skill cannot be loaded. References are available through the listed governance:// Skill resources.\n\n${await readSkill((name === 'super-agent' ? 'super-agent' : 'architecture-copilot') + '/SKILL.md')}`
     } }] };
   });
   const transport = new StdioServerTransport(process.stdin, process.stdout, { maxBufferSize: MAX_BYTES });
