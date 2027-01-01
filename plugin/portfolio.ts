@@ -47,12 +47,21 @@ export async function runEngineering(g:Governance, command:any) {
       p.legacy={hash:hash(board??''),items:legacy.items};
     }
     const scope=state && state.status!=='idle'?state.scope:undefined;
-    if(op==='deliver' && (input.gitTaskId || input.commit || p.attempts.some(a=>a.commit && p.tasks.some(t=>t.id===a.task && p.requirements.some(r=>r.id===t.requirement && r.code===input.requirement))))) {
+    const requirement=op==='deliver'?p.requirements.find(r=>r.code===input.requirement):undefined;
+    const tasks=requirement?p.tasks.filter(t=>t.requirement===requirement.id):[];
+    const commits=p.attempts.filter(a=>a.status==='accepted' && a.commit && tasks.some(t=>t.current===a.id));
+    const gitWrites=tasks.some(t=>t.writes.length) && await stat(require('node:path').join(g.root,'.git')).then(()=>true,e=>{
+      if(e.code==='ENOENT') return false; throw e;
+    });
+    if(op==='deliver' && (input.gitTaskId || input.commit || commits.length || gitWrites)) {
       const report:any=await g.run({action:'git_status'});
       const entry=report.tasks.find(t=>t.id===input.gitTaskId && t.worktree===g.root);
       if(!entry || entry.role!=='coordinator' || entry.dirty || entry.mergeInProgress || !entry.verificationValid || entry.head!==input.commit || entry.verification?.head!==entry.head)
         throw Error('Delivery needs verified, clean coordinator HEAD');
-      input.evidence=String(input.evidence??'')+' · '+entry.verification.evidence;
+      const git=new (require('./git').GitGovernance)(g.root);
+      for(const a of commits) await git.git(g.root,['merge-base','--is-ancestor',a.commit,entry.head]);
+      if(typeof input.evidence!=='string'||!input.evidence.trim())throw Error('Final verification evidence required');
+      input.evidence+=' · '+entry.verification.evidence;
     }
     const receipt=op==='advance'?advance(p,input,g.root,scope):op==='receive'?receive(p,input,g.root):transition(p,op,input,g.root,scope);
     if(op==='architecture') {

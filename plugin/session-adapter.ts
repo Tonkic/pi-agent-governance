@@ -36,5 +36,7 @@ export function receive(p:Project,input:any,root:string) {
   if(!['completed','failed','cancelled'].includes(outcome))throw Error('Not a terminal delivery');
   const output=outcome==='completed'?text(message.result,16000):text(message.error?.message??message.error??outcome);
   if(worker.report && worker.report!==output)throw Error('Conflicting PI report');
+  if(outcome==='completed' && (!new RegExp(`\\b${t.code}\\b`).test(output) || !output.includes(a.id)))
+    throw Error('Report lacks matching task or attempt; verify the delivery before review');
   return transition(p,'report',{...identity,outcome,output,evidence:`SessionTask result: ${sessionId}/${messageId}`},root);
 }

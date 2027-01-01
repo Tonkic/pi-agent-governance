@@ -90,7 +90,7 @@ export function transition(p:Project, op:string, x:any, workspace:string, scope?
       const estimate=amount(x.estimate??0);
       if(p.budget!==null) check(estimate>0 && view.spent+estimate<=p.budget,'Budget or cost unknown');
       attempt=randomUUID();
-      const input=JSON.stringify({task:t,attempt,goal:r.goal,analysis:r.analysis,upstream:t.deps.map(id=>{
+      const input=JSON.stringify({task:{...t,status:'ready'},attempt,goal:r.goal,analysis:r.analysis,upstream:t.deps.map(id=>{
         const d=find(p,id), result=p.attempts.find(row=>row.id===d.current);
         return {task:d.code,output:result?.output,artifacts:result?.artifacts,commit:result?.commit};
       })});

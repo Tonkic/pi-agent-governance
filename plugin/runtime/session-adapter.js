@@ -49,5 +49,7 @@ function receive(p, input, root) {
     const output = outcome === 'completed' ? (0, engineering_1.text)(message.result, 16000) : (0, engineering_1.text)(message.error?.message ?? message.error ?? outcome);
     if (worker.report && worker.report !== output)
         throw Error('Conflicting PI report');
+    if (outcome === 'completed' && (!new RegExp(`\\b${t.code}\\b`).test(output) || !output.includes(a.id)))
+        throw Error('Report lacks matching task or attempt; verify the delivery before review');
     return (0, execution_1.transition)(p, 'report', { ...identity, outcome, output, evidence: `SessionTask result: ${sessionId}/${messageId}` }, root);
 }

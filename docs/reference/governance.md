@@ -2,6 +2,10 @@
 
 保存当前仓库的任务状态，跟踪执行进度，并在检查通过后验证归档。社区插件 ID：`io.github.tonkic.agent-governance`（从旧 ID `pi.agent-governance` 升级见 [产物与安装](../ops/publishing.md)）。
 
+## 工程委托
+
+[Super Agent](super-agent.md) 由当前会话代为规划和执行。用 `{"action":"engineering","operation":"snapshot"}` 获取工程修订、可执行任务与待核对尝试；变更需要最新 `expectedRevision` 和结构化 `input`。下面的 v1 操作用于原治理流程，不要求用户为每个 T 任务手填 STATE。
+
 ## 接手与执行
 
 每次调用传入一个独立 JSON 对象：

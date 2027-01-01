@@ -1,6 +1,6 @@
 # 架构
 
-一个只读浏览器工作台与共享治理核心，同时兼容 **Antigravity / CLI（经本地 stdio MCP + Skills）** 与 **PI-Desktop（薄宿主插件连接器）**。开发、项目操作与文档同步维护在原 AI 宿主完成；`docs/` 是当前功能与架构唯一事实源，`notes/` 仅按需追溯。数据留在仓库内，不新增外部数据库。
+以当前对话为入口，**Antigravity / CLI（本地 stdio MCP + Skills）** 与 **PI-Desktop（薄宿主插件连接器）** 共用工程内核和只读浏览器工作台。开发、验收和文档维护在原 AI 宿主完成。工程档案留在本机，旧数据仍在仓库。见 [Super Agent](super-agent.md)。
 
 ## 模块与代码入口
 
@@ -13,7 +13,9 @@
 | `entry-bridge.ts`、`entry/` | PI 启动器与右侧插件视图共用的轻量状态/打开入口页 | `entryBridge`、`entry.js` |
 | `workbench.ts` | 单服务所有权、串行打开、项目切换关闭与在途请求撤销 | `BrowserWorkbench` |
 | `browser.ts`、`browser-open.ts` | `127.0.0.1` HTTP 服务、只读 API/静态白名单、会话凭据与页面租约、系统浏览器打开器 | `startBrowserConsole`、`openBrowser` |
-| `governance-contract.ts`、`tool.ts` | 25 个公开动作的类型与分派表，工具 schema 共用动作、层级和知识类别。设计确认和丢弃不属于 Agent 工具 | `Command`、`targets` |
+| `governance-contract.ts`、`tool.ts` | 原有 25 个动作及 engineering 分派；不开放设计确认或丢弃 | `Command`、`targets` |
+| `engineering.ts`、`execution.ts` | 计划、依赖计算、执行尝试、验收和交付 | `plan`、`topology`、`transition` |
+| `portfolio.ts`、`session-adapter.ts` | 锁内切换与快照、Git 验证、PI 任务书及回执 | `runEngineering`、`advance`、`receive` |
 | `task-state.ts` | 不访问磁盘的 v1 任务状态解析、启动与进度转换、验证失效、任务意图与工作区修订指纹 | `parseState`、`begin`、`progress` |
 | `core.ts` | 按契约分派命令，协调状态读写、文档预算、文件验证和归档 | `Governance.run` |
 | `workspace-store.ts` | 安全路径、原子替换与跨进程独占锁。同进程同工作区的受锁快照按序读取；外部占锁时读取最多退避 6 次，写入仍立即拒绝冲突，不重放回调或清除外部锁 | `WorkspaceStore.query`、`locked` |
@@ -26,7 +28,7 @@
 | `behaviors.ts` | 读取编号说明、绑定配置与本机隔离浏览器检查证据 | `behaviorSnapshot` |
 | `documents.ts`、`renderer/documents.ts` | 受限 Markdown 扫描、正文安全渲染与内部链接/标题定位（无写入） | `documents`、`governance.documents` |
 | `collaboration-cli.ts`、`collaboration.ts`、`collaboration-program.ts` | 显式 GitHub 分支绑定优先解析、隔离 bare 仓库权威文档读取与独立分支推送/核对 | `collaborate`、`authority`、`collaborationProgram` |
-| `renderer/` | 四页只读工作台（看板、架构、Git、文档），`panel` 管隔离读取，`shell` 管共享壳层 | `panel.ts`、`shell.ts`、`graph.ts`、`design.ts` |
+| `renderer/` | `super.ts` 按工程快照展示分层架构、DAG、看板、团队和档案，未切换项目保留原四页 | `panel.ts`、`shell.ts`、`super.ts` |
 
 样式按序分层：`tokens.css`（语义变量）→ `panel.css`（基础控件）→ `shell.css`（导航与顶栏）→ `views.css`（业务视图）→ `documents.css` / `help.css`。
 
@@ -47,6 +49,8 @@ GitHub 权威协作 CLI → collaboration.ts (.remote-local/github.json) → 临
 PI 工具通过可信 `sessionId` 核实本地项目；MCP 固定绑定显式 `--workspace`（如 Antigravity/Codex/Pi）或 `--host claude-code` 启动环境，见 [MCP](../start/mcp.md)。HTTP 仅监听 `127.0.0.1`，校验精确 `Host`/`Origin`/随机凭据，拒绝一切写入，见 [工作台](../start/web-console.md)。
 
 ## 数据位置
+
+工程记录在本机 `~/.pi-agent-governance/<工作区标识>/project.json`，旧看板切换后只作历史，不与任务双写。
 
 | 位置 | 内容 |
 | --- | --- |

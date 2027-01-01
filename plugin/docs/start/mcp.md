@@ -3,6 +3,10 @@
 
 Antigravity、PI-Desktop、Codex、Claude Code 与 Pi 共用 [同一个只读浏览器工作台](web-console.md)；本地 stdio MCP 和 PI 连接器复用同一治理核心及 `STATE.json`/看板/源码图/设计数据，不新增数据库。开发、模型调用与文档维护留在原宿主会话。
 
+## 对话委托
+
+Node MCP 提供 `super-agent` 提示词及 `governance://skills/super-agent/` 下的 SKILL.md、roles.md、protocol.md。使用 `governance` 的 `engineering` 动作，无需另启调度服务。PI 可按需调用已安装的 SessionTask；其他客户端由主会话执行。见 [使用与恢复](../reference/super-agent.md)。
+
 ## 安装和启动
 
 需要 Node.js 22+ 和 Git。从 GitHub Release 下载 `mcp-skills` 目标的 tgz，核对 `SHA256SUMS`，解压到可信工具目录后运行：

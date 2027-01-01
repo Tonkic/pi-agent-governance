@@ -90,6 +90,8 @@ test('PI batch dispatch: budget, interruption, verified message identity, dedup 
   assert.equal((await run('receive',input)).tasks[0].status,'unknown');
   await assert.rejects(run('receive',{...input,worker:{...worker,messageId:'wrong'}}),/inconsistent/);
   worker.status=message.status='completed';message.result='final report';
+  await assert.rejects(run('receive',input),/matching task/);
+  message.result=`${task} ${attempt} final report`;
   const reported=await run('receive',input);assert.equal(reported.tasks[0].status,'verifying');
   assert.equal((await run('receive',input)).revision,reported.revision);
   await run('review',{task,attempt,passed:false,reason:'case missing',review:'revise',evidence:'test'});
@@ -103,4 +105,35 @@ test('same-layer calls and fictitious sources fail; concurrent writes cannot bot
   const results=await Promise.allSettled(['block','cancel'].map(op=>run(op,{task:'T001',reason:'test'},revision)));
   assert.equal(results.filter(r=>r.status==='fulfilled').length,1);
   assert.equal((await run()).tasks[2].status,'blocked');
+});
+test('abandoned commit does not become the delivered result; UUID is not a requirement code',async t=>{
+  const {run,reserve,accept}=await fixture(t);
+  const p=await run('plan',{...cli,tasks:[cli.tasks[0]]});const id=await reserve('T001');
+  await run('report',{...id,outcome:'failed',output:'not ready',evidence:'failure',commit:'a'.repeat(40)});
+  await run('retry',{task:id.task,reason:'redo'});await accept(await reserve('T001'));
+  const result={summary:'analysis only',evidence:'checked'};
+  await assert.rejects(run('deliver',{...result,requirement:p.requirements[0].id}),/transition/);
+  const d=await run('deliver',{...result,requirement:'R001'});assert.equal(d.deliveries.length,1);
+});
+test('Git delivery binds clean verified coordinator and current attempt ancestry',async t=>{
+  const {g}=await fixture(t);
+  const git=new (require('../build/plugin/git').GitGovernance)(g.root);
+  const cmd=(...args)=>git.git(g.root,args);
+  await cmd('init','-b','main');await cmd('config','user.name','Test');await cmd('config','user.email','test@example.invalid');
+  await g.write('.gitignore','.governance.lock\n');await cmd('add','.gitignore');await cmd('commit','-m','base');
+  const id='delivery';const w=await g.run({action:'git_create',id,role:'coordinator',owner:'lead',goal:'notify',criteria:['test'],allowedPaths:['src/'],expectedHead:await git.head(g.root)});
+  const owner=new Governance(w.worktree),data=path.join(os.homedir(),await location(owner));
+  await assert.rejects(fs.stat(data),/ENOENT/);t.after(()=>fs.rm(data,{recursive:true,force:true}));
+  let s;const run=async(operation,input)=>s=await owner.run({action:'engineering',operation,input,expectedRevision:s?.revision});
+  await run('snapshot');await run('plan',{...cli,tasks:[{...cli.tasks[2],deps:[]}]});
+  const {attempt}=await run('reserve',{task:'T001',provider:'local'});await owner.write('src/notify.js','module.exports=true;\n');
+  const d=await g.run({action:'git_diff',id});const {head}=await g.run({action:'git_commit',id,expectedDiff:d.snapshot,message:`T001 ${attempt}`});
+  await run('report',{task:'T001',attempt,version:1,files:['src/notify.js'],commit:head,outcome:'completed',output:'written',evidence:'fixture'});
+  await run('review',{task:'T001',attempt,passed:true,evidence:'fixture',review:'checked'});
+  const delivery={requirement:'R001',summary:'local',evidence:'combined',gitTaskId:id,commit:head};
+  await assert.rejects(run('deliver',delivery),/verified/);
+  assert.equal(await owner.read('src/notify.js'),'module.exports=true;\n');
+  await g.run({action:'git_verify',id,expectedHead:head,passed:true,accepted:[true],evidence:'file checked',diffReview:'only src'});
+  await assert.rejects(run('deliver',{...delivery,commit:'f'.repeat(40)}),/verified/);
+  assert.equal((await run('deliver',delivery)).deliveries[0].commit,head);
 });
