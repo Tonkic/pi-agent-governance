@@ -1,0 +1,14 @@
+{
+  "request":"增加一个每日任务完成后的消息通知功能。",
+  "title":"每日任务完成通知",
+  "summary":"仅在每日任务首次成功完成后发送一条本机通知。",
+  "analysis":"合成 CLI 项目：复用现有完成事件，新增通知发送接口、本机实现和事件去重。",
+  "scope":["src/","test/"], "nonGoals":["远程推送"],
+  "criteria":["成功恰好一次，失败不通知，重放不重复"],
+  "tasks":[
+    {"key":"event","title":"核对完成事件","role":"architect","deliverable":"事件键及重放约定"},
+    {"key":"cases","title":"设计验收用例","role":"tester","deliverable":"成功、失败、重复三类反例"},
+    {"key":"notify","title":"接入本机通知","deps":["event"],"writes":["src/"],"deliverable":"可替换发送器与去重逻辑"},
+    {"key":"check","title":"验收通知行为","deps":["notify","cases"],"writes":["test/"],"role":"tester","deliverable":"回归测试证据"}
+  ]
+}

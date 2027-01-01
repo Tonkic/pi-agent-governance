@@ -1,0 +1,26 @@
+{
+  "title":"让一个对话组织工程交付",
+  "source":"用户直接委托 · Agent Governance 2.0（节选）",
+  "request":"我们不是在开发一个限制 AI 如何工作的系统，而是在开发一个帮助 AI 自己组织工作的系统。",
+  "summary":"Super Agent 理解意图、拆分并协调开发、收证返工和交付；人只决定重大方向及必要授权。",
+  "goal":"一次提出需求，回来看可验证的结果。",
+  "scope":["plugin/","mcp/","web/","scripts/","docs/","test/","changes/"],
+  "nonGoals":["后台常驻调度","外部入口","自动发布或安装","改变插件身份","第二个会话管理器"],
+  "analysis":"复用 PI 和 MCP 的 Governance、WorkspaceStore、Git 及浏览器白名单。隔离演进中的原生预览。新增工程聚合、只读投影、Skill 和 PI 回执适配；替换迁移项目的旧看板和主图。",
+  "criteria":["一个对话生成需求和任务，不向用户索取表格","并行、汇合、返工与恢复不误派","两种项目实测独立双图与同源看板","真实会话回读，受管 Git 验证与本地交付"],
+  "tasks":[
+    {"key":"data","title":"P0 · 旧数据审计","role":"architect","inputs":["plugin/core.ts","plugin/project.ts"],"deliverable":"迁移边界","criteria":["核实版本、锁、旧验收与双写风险"]},
+    {"key":"host","title":"P0 · 双宿主审计","role":"architect","inputs":["plugin/main.ts","mcp/server.ts","scripts/"],"deliverable":"宿主能力矩阵","criteria":["列明真实分发与调用边界"]},
+    {"key":"design","title":"P0 · 迁移与执行设计","role":"planner","deps":["data","host"],"writes":["docs/","changes/"],"deliverable":"迁移表、R001 与依赖图","criteria":["五项参考已核实，权限不扩张"]},
+    {"key":"flow","title":"P0 · 对话拆解与调度示例","role":"developer","deps":["design"],"writes":["plugin/skills/","plugin/engineering.ts","test/"],"deliverable":"Skill、DAG 和通知示例","criteria":["回读真实会话；计划能算出并行任务"]},
+    {"key":"kernel","title":"P1 · 需求和执行尝试","deps":["flow"],"writes":["plugin/"],"deliverable":"持久化状态机及共享接口","criteria":["直接依赖解锁、迟到保护、未知占位、失败返工"]},
+    {"key":"migration","title":"P1 · 迁移和恢复","deps":["kernel"],"writes":["plugin/","test/"],"deliverable":"备份、原子切换、恢复测试","criteria":["旧数据保留；失败可恢复；无双写"]},
+    {"key":"fixtures","title":"P1 · 跨项目验收用例","role":"tester","deps":["flow"],"writes":["test/"],"deliverable":"两种合成工程","criteria":["A/B/C/D、重试、跨需求、中断均可复现"]},
+    {"key":"architecture","title":"P2 · 分层架构主图","deps":["migration"],"writes":["plugin/renderer/"],"deliverable":"动态三层业务分区","criteria":["共享节点唯一、跨区按选择展开、代码证据可查"]},
+    {"key":"workbench","title":"P2 · 工程观察工作台","deps":["migration"],"writes":["plugin/renderer/","web/"],"deliverable":"独立 DAG、总览、需求、看板、团队、记录","criteria":["同源、可搜索、无网页写入，保留 Git 和文档"]},
+    {"key":"provider","title":"P3 · 执行与交付闭环","deps":["migration","fixtures"],"writes":["plugin/","test/"],"deliverable":"PI 任务书与回执、恢复、验证记录","criteria":["实测派发、接收、验收分离，串行写入及提交核对"]},
+    {"key":"integration","title":"P3 · 集成与回归","role":"tester","deps":["architecture","workbench","provider"],"writes":["test/","docs/"],"deliverable":"全量检查及浏览器预览","criteria":["核心、浏览器、双宿主及受管 Git 通过"]},
+    {"key":"review","title":"P3 · 核查交付范围","role":"reviewer","deps":["integration"],"deliverable":"差异与限制报告","criteria":["核对未授权写入、证据、兼容边界"]},
+    {"key":"ship","title":"P3 · 本地分发与验收","deps":["review"],"writes":["plugin/dist/","docs/","changes/"],"deliverable":"PI 官方包、通用包与验收记录","criteria":["版本、校验、分阶段提交齐备；不发布"]}
+  ]
+}
