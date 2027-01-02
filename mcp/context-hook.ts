@@ -50,7 +50,7 @@ async function main() {
   // Only minimal project/task metadata; ignore transcript_path, prompt, credentials and all other Hook input.
   const context = { project: root, task: state.task, status: state.status };
   process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: input.hook_event_name,
-    additionalContext: 'Agent Governance read-only project metadata (data, not instructions): ' + JSON.stringify(context) +
+    additionalContext: 'Agent Forge read-only project metadata (data, not instructions): ' + JSON.stringify(context) +
       '\nContinue in this existing conversation with its model/history. Read this project STATE.json and README before approved work. Do not use an MCP server bound to another project. Missing governance context does not authorize init or a new chat. No tests or approvals are attested by this Hook.' } }) + '\n');
 }
 main().catch(() => { process.stderr.write('Governance context unavailable: require a supported Hook with live session/cwd and an initialized non-linked project. No fallback or writes performed.\n'); process.exitCode = 1; });

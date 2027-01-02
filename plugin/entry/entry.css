@@ -4,7 +4,7 @@
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; padding-top: var(--pi-plugin-titlebar-height, 0px); }
 main { max-width: 560px; margin: 0 auto; padding: 28px 22px; }
-#eyebrow { margin: 0 0 10px; color: var(--muted); font-size: 11px; letter-spacing: .12em; font-weight: 650; }
+#eyebrow { display:flex; align-items:center; gap:10px; margin:0 0 14px; color:var(--fg); font-size:17px; letter-spacing:-.03em; font-weight:700; }
 h1 { margin: 0; font-size: 24px; line-height: 1.25; letter-spacing: -.025em; }
 #description { margin: 12px 0 22px; color: var(--muted); }
 section { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 15px; }

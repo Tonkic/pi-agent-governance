@@ -12,7 +12,7 @@ code:
 ---
 # GitHub 交付 / Checked delivery
 
-GitHub Release 仅由稳定主/次版本标签 `vX.Y.0`（X≥1，Y≥0）各创建一次，标签由人创建（策略 `stable-major-minor-tag-only`）。当前 **0.18.0** 改用临时子代理和 llmdoc 工程记忆，保留既有工具及 v1 兼容读取；不自动安装或发布。
+GitHub Release 仅由稳定主/次版本标签 `vX.Y.0`（X≥1，Y≥0）各创建一次，标签由人创建（策略 `stable-major-minor-tag-only`）。当前 **0.19.0** 使用 Agent Forge（智能体工坊）品牌，保留插件 ID、工具名和 Super Agent 角色，新增本地验证后同步开发目录的独立命令；不自动安装或发布。
 
 已批准产品更新按真实行为与契约判级升版：修复/交互/性能为 `patch`（不提交市场）；新增能力或 `0.x` 契约调整升 `minor`。大更新在完整检查、PI 官方包（于 PI-Desktop 执行 `PluginPack`）及 `main` 双 OS CI 通过后可核对版本并提交一次市场；未知写入不重试，不覆盖待审/已用版本，不自动安装、发 npm 或建标签。
 

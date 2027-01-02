@@ -21,7 +21,7 @@ const superView = (() => {
     function mount() {
         if (nav.childElementCount)
             return;
-        el('b', nav, 'Super Agent', 'sa-brand');
+        el('b', nav, 'Agent Forge', 'sa-brand').title = t('app');
         for (const [id, label] of Object.entries(pages))
             el('a', nav, label).href = '#' + id;
     }

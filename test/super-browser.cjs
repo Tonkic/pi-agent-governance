@@ -10,6 +10,10 @@ async function preview(workspace,shots){
     const click=id=>page.locator(`.sa-nav a[href="#${id}"]`).click();
     const shot=async name=>{if(shots)await page.screenshot({path:path.join(shots,`super-${name}.png`)})};
     await page.goto(app.url);await page.locator('.sa-nav').waitFor();await shot('overview');
+    assert.equal(await page.title(),'智能体工坊 · Agent Forge');
+    assert.equal(await page.locator('.sa-brand').textContent(),'Agent Forge');
+    const icon=await page.request.get(app.origin+'/panel/forge.svg');
+    assert.equal(icon.status(),200);assert.match(icon.headers()['content-type'],/^image\/svg\+xml/);
     await click('architecture');await page.locator('.sa-lane').first().waitFor();
     assert.equal(await page.locator('.sa-lane').count(),3);assert.equal(await page.locator('#graph-viewport').isVisible(),false);
     assert.equal(await page.locator('[data-node="records"]').count(),1);

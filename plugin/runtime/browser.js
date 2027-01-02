@@ -66,6 +66,7 @@ async function workspacePath(workspace) {
 async function assets(assetRoot, webAssetsRoot) {
     const files = [
         ['/panel/', path.join(assetRoot, 'renderer/index.html'), 'text/html; charset=utf-8'],
+        ['/panel/forge.svg', path.join(assetRoot, 'renderer/forge.svg'), 'image/svg+xml; charset=utf-8'],
         ['/panel/panel.css', path.join(assetRoot, 'renderer/panel.css'), 'text/css; charset=utf-8'],
         ['/panel/tokens.css', path.join(assetRoot, 'renderer/tokens.css'), 'text/css; charset=utf-8'],
         ['/panel/shell.css', path.join(assetRoot, 'renderer/shell.css'), 'text/css; charset=utf-8'],

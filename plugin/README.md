@@ -1,5 +1,5 @@
 <!-- Generated from docs/ by scripts/build-docs.cjs. Do not edit. -->
-# Agent Governance · 使用入口
+# Agent Forge · 智能体工坊
 
 直接在原对话说出需求。主会话写代码和验收，临时子代理只做独立核查，不需要持久子会话。
 

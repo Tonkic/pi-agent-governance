@@ -12,7 +12,7 @@ code:
 ---
 # 产物与安装 / Distributions
 
-支持**通用 MCP＋Skills＋本地 Web 工作台包**（兼容 **Antigravity**、Codex、Claude Code、Pi）与 **PI-Desktop 官方 `.piplug` 安装包**。当前版本 **0.18.0** 的两个分发包共用 Super Agent、工程调度、治理命令契约和工作区存储模块，继续使用 TypeScript 编译产物，不包含 Rust 实验程序，也不要求用户安装 Rust；见 [交付规则](releasing.mdx)。
+支持**通用 MCP＋Skills＋本地 Web 工作台包**（兼容 **Antigravity**、Codex、Claude Code、Pi）与 **PI-Desktop 官方 `.piplug` 安装包**。当前版本 **0.19.0** 的两个分发包共用 Super Agent、工程调度、治理命令契约和工作区存储模块，继续使用 TypeScript 编译产物，不包含 Rust 实验程序，也不要求用户安装 Rust；见 [交付规则](releasing.mdx)。
 
 插件与通用包均内置本地只读浏览器服务和界面，日常使用无需克隆本源码仓库。GitHub 协作绑定与推送日志仅保存在忽略的 `.remote-local/`，不进入任何分发包；见 [权威协作](../collaboration/authority.mdx)。
 
@@ -53,6 +53,16 @@ Community ID：`io.github.tonkic.agent-governance`；源码仓库：`Tonkic/pi-a
 1. 在 Antigravity 或本地完成源码、生成文档（`plugin/docs/`）与 `npm run check -- --full` 检查（测试与日常 `Tests` CI 不依赖提前重打 `.piplug`）。
 2. 需要交付或更新 PI-Desktop 插件时，在 PI-Desktop 内运行官方 **PluginCheck / PluginPack** 生成当前版本 `.piplug` 并提交至 `plugin/dist/`，不得用脚本伪造 ZIP。
 3. `verifyPi` 与发布 CI 会逐文件比对 ZIP 条目、版本、`manifest.json` 权限与最新源码（仅容许 CRLF→LF 归一化），不一致立即拦截。
+
+## 本机开发热更新（Windows）
+
+首次运行 `npm run dev:sync`。它执行与 `npm run check -- --full` 相同的检查，全部通过才更新 `%LOCALAPPDATA%\AgentForge\dev`。只有本地显式使用这个命令才会同步，普通构建、局部测试和 CI 不改开发副本。若使用本机 Chrome，可先把 `PI_BROWSER` 设为其绝对路径。
+
+1. 在 PI-Desktop 插件页的“更多”中选择加载本地开发插件，选择上面的 **dev 根目录**，审阅权限。不要选源码 `plugin/`、`dist/` 或某个版本子目录。已有包与开发版使用相同 ID，只选一种来源，不同时注册；不需要手动改注册表。切换来源前备份本机工程档案。
+2. 此后在对话中委托改进 Agent Forge。主会话用 `npm run dev:sync` 验证并同步，PI 负责监听和重载。同步成功只证明文件已切换，不代表 PI 加载成功。重载会回收旧插件进程与工作台服务，必要时重新打开工作台。不要在插件正执行关键操作时切换。
+3. `npm run dev:status` 复核当前开发副本及内容摘要，不查询安装状态。`npm run dev:rollback` 核对并切回前一个内容版本；首次部署没有前版。切换后在 PI 中核对版本、工具和 Skill。若宿主未开启监听，在开发插件菜单手动重新加载。
+
+开发目录固定不替换。`dist/<内容摘要>/` 只保存通过校验的白名单快照；测试前后比对所有包文件，写入后重新散列，最后原子替换根清单。相同内容不改清单。旧快照保留，不自动清理。已改动的受管文件、陌生目录、链接、并发占锁、权限声明变化会阻止切换。不要强行清锁或覆盖手工文件；新增权限必须重新审阅。该机制不访问市场、不回写宿主配置、不替代官方打包。
 
 ## 安装与更新边界
 

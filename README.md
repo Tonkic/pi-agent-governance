@@ -1,12 +1,18 @@
-# PI Agent Governance · Super Agent
+# Agent Forge · 智能体工坊
 
-**0.18.0** · `io.github.tonkic.agent-governance`。在原对话提出目标，由主会话实施、验证和交付。复杂工作只委派临时只读子代理；不创建持久子会话，不需要安装 Session Orchestrator。没有 Task 工具时由主会话直接做。
+**0.19.0** · 你提出需求，Super Agent 组织开发和验证。工作台展示进度、架构与证据。复杂工作只委派临时只读子代理；没有 Task 工具时由主会话直接完成。
+
+原 Agent Governance 的插件 ID `io.github.tonkic.agent-governance`、工具 `governance` / `governance_ui`、Skill `super-agent` 及项目数据位置保持不变。
 
 ## 快速开始
 
 1. PI-Desktop 在插件页导入官方 `.piplug` 并审阅权限。Antigravity、Codex、Claude Code 和 Pi 使用 [MCP 与 Skill](llmdoc/hosts/mcp.mdx)。独立的 [Rust/Wasm 预览](llmdoc/hosts/rust-cloud.mdx) 不含工程内核，勿重复安装同 ID 插件。
 2. 在项目对话中说：“用 Super Agent 增加每日任务完成通知，完成后给我测试结果。”主会话读取项目规则、查找知识、拆分必要工作，不要求你维护任务表。
 3. 想看进展再说“打开当前项目工作台”。[工作台](llmdoc/workbench/web-console.mdx) 展示需求、工程 DAG、任务、活跃团队、分层架构、历史证据、Git 和文档。只监听 `127.0.0.1`，不要分享私有链接或转发端口。
+
+## 自举开发
+
+本仓库用 Agent Forge 管理自己的开发。在 Windows 上，`npm run dev:sync` 运行完整构建和测试，通过后才同步到 `%LOCALAPPDATA%\AgentForge\dev`。首次在 PI 的插件页选择“加载本地开发插件”，指向这个目录并审阅权限。之后无需每轮导入安装包。查看与回退：`npm run dev:status`、`npm run dev:rollback`。详见[本地热更新](llmdoc/delivery/publishing.mdx)。
 
 ## 开发和接续
 

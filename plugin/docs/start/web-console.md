@@ -6,7 +6,7 @@ Antigravity、PI-Desktop、Codex、Claude Code 和 Pi 共用同一个只读浏�
 ## 从宿主打开
 
 - **MCP 宿主（Antigravity / Codex / Claude / Pi）**：配置 [本地 stdio 连接](mcp.md) 后，在会话中请求打开工作台（调用 `governance_ui`：`{"action":"open","confirmed":true}`）。
-- **PI-Desktop**：安装插件并授权后，按 **Alt+空格** 搜索“Agent 项目治理”，或从**右侧工作面板插件列表**打开“项目治理工作台”点击打开；也可按 **Ctrl+Shift+P** 直接启动。
+- **PI-Desktop**：加载插件并授权后，按 **Alt+空格** 搜索“智能体工坊”或“Agent Forge”，也可以从右侧工作面板打开同名视图。保留 `governance.open` 和旧搜索关键词。
 - **查询或关闭**：`{"action":"status"}` 只读查询状态（不启动服务）；`{"action":"close","confirmed":true}` 关闭当前服务。
 
 工作台固定绑定宿主当前核实的项目目录，不接受外部传入路径、端口或 URL。完整私有链接直接交给系统浏览器，凭据存入标签页 `sessionStorage` 后立即从地址栏移除，请勿分享链接或转发端口。

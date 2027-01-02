@@ -19,9 +19,9 @@ test('only exact stable vX.Y.0 tags X>=1 qualify; 0.x/patch/prerelease/build/lea
   assert.throws(() => decision('v1.1.0', '1.2.0'), /mismatch/);
   for (const [key, value] of [['enabled', false], ['rule', 'stable-major-tag-only'], ['allowSupersede', true], ['npmPublish', true], ['marketplacePublish', true], ['autoInstall', true], ['createTags', true], ['repository', 'other/repo']]) assert.throws(() => validatePolicy({ ...policy, [key]: value }), /approval/);
 });
-test('0.18.0 Super Agent does not auto-publish or install', () => {
+test('0.19.0 Agent Forge does not auto-publish or install', () => {
   const { version } = require('../package.json');
-  assert.equal(version, '0.18.0');
+  assert.equal(version, '0.19.0');
   assert.equal(decision(`v${version}`, version).publish, false);
   assert.equal(decision(undefined, version).publish, false);
   for (const key of ['npmPublish', 'marketplacePublish', 'autoInstall', 'createTags']) assert.equal(policy[key], false);

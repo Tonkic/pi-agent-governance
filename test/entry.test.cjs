@@ -69,7 +69,12 @@ test('manifest declares the same fixed lightweight surface for launcher and offi
   const manifest = JSON.parse(await fs.readFile('plugin/manifest.json', 'utf8'));
   assert.equal(manifest.ui.panel, 'entry/index.html');
   assert.equal(manifest.contributes.views.length, 1); assert.equal(manifest.contributes.views[0].entry, manifest.ui.panel);
-  assert.equal(manifest.contributes.views[0].icon, 'browser');
+  assert.equal(manifest.contributes.views[0].icon, 'workflow');
+  assert.equal(manifest.name, 'Agent Forge');
+  assert.equal(manifest.i18n['zh-CN'].name, '智能体工坊');
+  assert.equal(manifest.icon, 'renderer/forge.svg');
+  assert.equal(manifest.contributes.commands[0].id, 'governance.open');
+  assert.ok(manifest.contributes.skills.some(s => s.id === 'super-agent'));
   assert.ok(manifest.permissions.includes('ui.panel') && manifest.permissions.includes('ui.view'));
   const html = await fs.readFile('plugin/' + manifest.ui.panel, 'utf8');
   assert.match(html, /pi-plugin-chrome/); assert.match(html, /connect-src 'none'/);

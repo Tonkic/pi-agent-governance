@@ -3,14 +3,14 @@
   const $ = id => document.getElementById(id);
   const zh = /^zh/i.test(navigator.language);
   const copy = zh ? {
-    title: '浏览器工作台', description: '所有宿主共用同一工作台。聊天、模型和历史仍在原宿主中。',
+    title: '智能体工坊', description: '在原对话里提出需求，Super Agent 负责开发与验证。在工作台查看进度和交付结果。',
     'project-label': '当前项目', open: '打开浏览器工作台', refresh: '刷新状态',
     hint: '载入、恢复或切换入口不会自动打开浏览器，请确认项目后点击打开。',
     checking: '正在核对项目连接…', closed: '尚未打开浏览器工作台', connected: '工作台服务已连接',
     opening: '正在打开浏览器…', opened: '已发送到系统浏览器，可在浏览器中继续。',
     failed: '无法连接。请先在宿主打开项目、确认插件权限，再刷新状态。', stale: '项目已切换，请刷新状态后再打开。'
   } : {
-    title: 'Browser workbench', description: 'One workbench for all hosts. Your conversation, model and history stay in the host.',
+    title: 'Project workbench', description: 'Ask Super Agent to build and verify a change in your conversation. Follow progress and results here.',
     'project-label': 'Current project', open: 'Open browser workbench', refresh: 'Refresh status',
     hint: 'Loading, restoring or switching this entry never opens the browser. Check the project, then click Open.',
     checking: 'Checking project connection…', closed: 'Browser workbench is not open', connected: 'Workbench service connected',
@@ -18,6 +18,7 @@
     failed: 'Unable to connect. Open a host project, check plugin permissions, then refresh status.', stale: 'Project changed. Refresh status before opening.'
   };
   document.documentElement.lang = zh ? 'zh-CN' : 'en';
+  document.title = zh ? '智能体工坊 · Agent Forge' : 'Agent Forge';
   for (const id of ['title', 'description', 'project-label', 'open', 'refresh', 'hint']) $(id).textContent = copy[id];
   let state = null, generation = 0, busy = false;
   const lock = value => { busy = value; $('open').disabled = value || !state; $('refresh').disabled = value; };

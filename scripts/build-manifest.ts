@@ -4,13 +4,13 @@ const path = require('node:path');
 const tool = require('../plugin/tool');
 const { workbenchTool } = require('../plugin/workbench-tool');
 const en = {
-  name: 'Agent Governance',
-  description: 'Super Agent coordinates delivery with temporary read-only subagents, llmdoc knowledge and a read-only local workbench.',
+  name: 'Agent Forge',
+  description: 'Describe a change. Super Agent plans, implements and verifies it in your conversation. Follow delivery in a read-only local workbench.',
   safetyNotes: 'Uses Node fs and execFile(git) directly, outside host filesystem/exec gateways. Git actions create branches/worktrees and commits and merge only registered worker commits into their coordinator. Registry/worktrees live under the Git common directory, which may be outside the opened linked worktree. No push, fetch, reset, stash or automatic main merge. Git hooks, signing, fsmonitor and diff helpers are disabled for plugin commands; trusted Git configuration/attributes are still required (filters or merge drivers may execute). Other tools are not intercepted. Evidence and owner labels are caller-attested. No protection against malicious concurrent writers; inspect stale locks and interrupted operations before recovery.'
 };
 const zh = {
-  name: 'Agent 项目治理',
-  description: 'Super Agent 在主会话组织开发与交付，临时子代理只读核查，按需读取 llmdoc 工程知识。',
+  name: '智能体工坊',
+  description: '在对话中提出需求，Super Agent 负责规划、开发与验证。在本地只读工作台查看进展和交付结果。',
   safetyNotes: '直接使用 Node fs 和 execFile(git)，不经过宿主文件系统或命令网关。Git 操作可创建分支、工作区与提交，仅将已登记执行任务的提交合并到其协调任务。登记和工作区位于 Git 公共目录，可能在当前打开的关联工作区之外。不执行推送、拉取、reset、stash 或自动合并主分支。插件命令禁用 Git hooks、签名、fsmonitor 和 diff 辅助程序；仍须信任 Git 配置和属性，过滤器或合并驱动可能执行程序。不拦截其它工具。证据和所有者标签由调用方声明。不防御恶意并发写入；恢复前须检查遗留锁和中断操作。'
 };
 en.safetyNotes += ' Explicit browser commands/tools start an owned 127.0.0.1 service for the verified project. shell.openExternal opens only its generated private local workbench URL, never a supplied URL. desktop.control reads bounded calling-session metadata and, during collect, exact bound SessionTask receipts. No direct session creation, prompt sending or cancellation. Missing/foreign context rejects without fallback. Browser API rejects Agent/model/session operations and arbitrary Git writes. Pages use expiring leases; workspace switch, unload and explicit close revoke owned services. No automatic installation or MCP-token access.';
@@ -25,9 +25,14 @@ en.safetyNotes += ' Local records and backups live under ~/.pi-agent-governance.
 zh.safetyNotes += ' 本机工程记录与备份保存在主目录 .pi-agent-governance。旧版会话仅接收遗留回执；新委派使用宿主 Task，无需安装会话编排插件。';
 const manifest = {
   schemaVersion: 1, id: 'io.github.tonkic.agent-governance', ...en, version: require('../../package.json').version,
-  i18n: { en, 'zh-CN': zh }, main: 'main.js',
-  ui: { panel: 'entry/index.html', title: { en: 'Open browser workbench', 'zh-CN': '打开浏览器工作台' }, width: 480, height: 440 },
-  contributes: { views: [{ id: 'workbench-entry', title: { en: 'Governance workbench', 'zh-CN': '项目治理工作台' }, icon: 'browser', entry: 'entry/index.html', order: 30 }], agentTools: [tool, workbenchTool], skills: [{ id: 'architecture-copilot', path: 'skills/architecture-copilot/SKILL.md' }, { id: 'super-agent', path: 'skills/super-agent/SKILL.md' }], commands: [{ id: 'governance.open', title: 'Agent Governance: Open browser workbench / 打开浏览器工作台', keywords: ['governance', '治理', '任务', 'browser'] }] },
+  i18n: { en, 'zh-CN': zh }, main: 'main.js', icon: 'renderer/forge.svg',
+  ui: { panel: 'entry/index.html', title: { en: 'Agent Forge', 'zh-CN': '智能体工坊' }, width: 480, height: 440 },
+  contributes: {
+    views: [{ id: 'workbench-entry', title: { en: 'Agent Forge', 'zh-CN': '智能体工坊' }, icon: 'workflow', entry: 'entry/index.html', order: 30 }],
+    agentTools: [tool, workbenchTool],
+    skills: [{ id: 'architecture-copilot', path: 'skills/architecture-copilot/SKILL.md' }, { id: 'super-agent', path: 'skills/super-agent/SKILL.md' }],
+    commands: [{ id: 'governance.open', title: 'Agent Forge: Open browser workbench / 智能体工坊：打开浏览器工作台', keywords: ['forge', '智能体工坊', 'Super Agent', 'governance', '治理', '任务', 'browser', '浏览器'] }]
+  },
   permissions: ['agent.tool.register', 'desktop.control', 'agent.prompt.inject', 'shell.openExternal', 'ui.panel', 'ui.view'],
   engines: { piDesktop: '>=0.1.0' }, activationEvents: ['onStartup', 'onCommand:governance.open']
 };

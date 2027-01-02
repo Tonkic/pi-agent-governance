@@ -13,7 +13,7 @@ const superView = (() => {
   const nav=el('nav',shell,'','sa-nav'), root=el('section',shell,'','sa-page');
   function mount(){
     if(nav.childElementCount)return;
-    el('b',nav,'Super Agent','sa-brand');
+    el('b',nav,'Agent Forge','sa-brand').title=t('app');
     for(const [id,label] of Object.entries(pages)) (el('a',nav,label) as HTMLAnchorElement).href='#'+id;
   }
   shell.prepend(nav);document.getElementById('action-panel').after(root);

@@ -8,7 +8,7 @@ const { workbenchTool, invokeWorkbench } = require('./workbench-tool');
 const tool = require('./tool');
 const completion = new (require('./pi-completion').PiCompletion)();
 let completionHooked = false;
-const command = { id: 'governance.open', keywords: ['governance', '治理', '任务', 'browser', '浏览器'] };
+const command = { id: 'governance.open', keywords: ['forge', '智能体工坊', 'Super Agent', 'governance', '治理', '任务', 'browser', '浏览器'] };
 let workbench = null;
 let loaded = false;
 let workspaceHooked = false;
@@ -125,7 +125,7 @@ async function onLoad() {
         await pi.agent.registerTool({ ...workbenchTool,
             execute: (args, context) => uiAction(args, context ?? {}) });
         await pi.commands.register({ ...command,
-            title: (await isChinese()) ? 'Agent Governance: 打开浏览器工作台' : 'Agent Governance: Open browser workbench',
+            title: (await isChinese()) ? '智能体工坊：打开浏览器工作台' : 'Agent Forge: Open browser workbench',
             run: async () => {
                 const reply = await uiAction({ action: 'open', confirmed: true });
                 if (!reply.ok)

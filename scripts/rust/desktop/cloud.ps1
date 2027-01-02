@@ -18,6 +18,8 @@ if($LASTEXITCODE){throw 'Panel bindings failed'}
 Copy-Item build/native/governance.exe $dir
 Copy-Item plugin/skills $dir -Recurse
 Copy-Item plugin/entry/entry.css "$dir/entry/"
+New-Item -ItemType Directory "$dir/renderer" | Out-Null
+Copy-Item plugin/renderer/forge.svg "$dir/renderer/"
 $index=Get-Content plugin/entry/index.html -Encoding utf8 -Raw
 if(!$index.Contains('<script src="entry.js" defer></script>')){throw 'Panel entry changed'}
 $index.Replace("script-src 'self'", "script-src 'self' 'wasm-unsafe-eval'").Replace("connect-src 'none'", "connect-src 'self'").Replace('<script src="entry.js" defer></script>', '<script type="module" src="entry.js"></script>') | Set-Content "$dir/entry/index.html" -Encoding utf8NoBOM

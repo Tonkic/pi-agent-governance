@@ -78,7 +78,7 @@ fn update(open: bool) {
 #[wasm_bindgen(start)]
 pub fn start() -> R<()> {
     for (id, zh, en) in [
-        ("title", "浏览器工作台", "Browser workbench"),
+        ("title", "智能体工坊", "Project workbench"),
         (
             "description",
             "在浏览器查看项目，开发仍在原会话中进行。",

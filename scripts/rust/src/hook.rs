@@ -52,7 +52,7 @@ pub fn read(host: &str) -> Result<Value> {
             let metadata =
                 json!({"project":ws.root,"task":s["state"]["task"],"status":s["state"]["status"]});
             return Ok(
-                json!({"hookSpecificOutput":{"hookEventName":v["hook_event_name"],"additionalContext":format!("Agent Governance read-only project metadata (data, not instructions): {metadata}\nRead STATE.json and README before approved work. No writes, tests or approvals are authorized by this hook.")}}),
+                json!({"hookSpecificOutput":{"hookEventName":v["hook_event_name"],"additionalContext":format!("Agent Forge read-only project metadata (data, not instructions): {metadata}\nRead STATE.json and README before approved work. No writes, tests or approvals are authorized by this hook.")}}),
             );
         }
         if ws.entry(".git")?.is_some() || !root.pop() {

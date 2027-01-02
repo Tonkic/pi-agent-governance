@@ -35,6 +35,8 @@ const { fixture } = require('./pi-fixture.cjs');
       const page = await context.newPage(); page.on('pageerror', error => errors.push(error.message));
       await page.goto(pathToFileURL(path.resolve('plugin/entry/index.html')).href); await ready(page);
       assert.equal(f.opened.length, 0, 'Every initial load remains status-only');
+      assert.equal(await page.locator('#eyebrow').innerText(), 'Agent Forge');
+      assert.equal(await page.title(), locale==='zh-CN'?'智能体工坊 · Agent Forge':'Agent Forge');
       assert.equal(await page.locator('button').count(), 2);
       assert.equal(await page.locator('#project').textContent(), f.b);
       assert.equal(await page.locator('input,iframe,[data-workitem]').count(), 0);

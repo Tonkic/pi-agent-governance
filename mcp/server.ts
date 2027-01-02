@@ -128,6 +128,6 @@ async function main() {
   catch (error) { shutdown(); throw error; }
 }
 main().catch(() => {
-  process.stderr.write('Agent Governance MCP startup failed. Use --workspace <absolute-directory> or --host claude-code with official CLAUDE_PROJECT_DIR; require an existing non-linked trusted project and complete Skill package.\n');
+  process.stderr.write('Agent Forge MCP startup failed. Use --workspace <absolute-directory> or --host claude-code with official CLAUDE_PROJECT_DIR; require an existing non-linked trusted project and complete Skill package.\n');
   process.exitCode = 1;
 });
