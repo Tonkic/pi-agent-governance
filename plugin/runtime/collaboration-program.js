@@ -115,7 +115,7 @@ async function collaborationProgram(r) {
             fail('GITHUB_AUTHORITY_CHANGED_RETRY_READ');
         if (r.action === 'read') {
             const name = r.path;
-            if (typeof name !== 'string' || name.length > 1024 || !/^(README|AGENTS|CHANGELOG|CONTRIBUTING|LICENSE)\.md$/.test(name) && !/^(docs|notes)\/.+\.md$/.test(name) || name.split('/').some(x => !x || x.startsWith('.') || x.endsWith('.') || /[\\:\p{C}*?\[\]]/u.test(x) || /secret|password|credential|token|private/i.test(x)))
+            if (typeof name !== 'string' || name.length > 1024 || !/^(README|AGENTS|CHANGELOG|CONTRIBUTING|LICENSE)\.md$/.test(name) && !/^(?:docs|notes)\/.+\.md$/.test(name) && !/^llmdoc\/(?:[^/]+\/)?[^/]+\.mdx$/.test(name) || name.split('/').some(x => !x || x.startsWith('.') || x.endsWith('.') || /[\\:\p{C}*?\[\]]/u.test(x) || /secret|password|credential|token|private/i.test(x)))
                 fail('INVALID_AUTHORITY_DOCUMENT');
             const entry = text(await git(cache, ['ls-tree', '-z', fetched, '--', name]));
             if (!/^100(644|755) blob [a-f0-9]{40,64}\t/.test(entry) || entry.split('\0').filter(Boolean).length !== 1 || entry.slice(entry.indexOf('\t') + 1, -1) !== name)

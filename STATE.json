@@ -19,6 +19,7 @@
     "scripts/",
     "types/",
     "docs/",
+    "llmdoc/",
     "notes/",
     "tsconfig.json",
     "AGENTS.md",
@@ -34,7 +35,7 @@
     "web/"
   ],
   "constraints": [
-    "人面向 docs/ 开发，Agent 同轮最小更新受影响 docs/（单篇≤100行，构建自动同步 plugin/docs/）；notes/ 仅按需记 1–4 行简史，无实质变化不写。功能按文档实现并通过实际测试即完成，不设独立二次验收。",
+    "当前知识以 llmdoc/ 的主题 MDX 为准（含元数据每篇≤100行）。主会话按实际变更维护，构建生成 plugin/docs/ 兼容说明；notes/ 仅按需记 1–4 行。临时子代理只读核查，不创建持久会话。",
     "统一浏览器工作台仅监听 127.0.0.1 且严格只读（看板、架构、Git、文档）；开发、项目操作与可选 Architecture Copilot 草案保存在原宿主会话完成，不开放网页写入、远程控制或自动基线确认。",
     "同时兼容 Antigravity/CLI（本地 stdio MCP + 可移植 Skills + 工作区 AGENTS.md）与 PI-Desktop（薄宿主连接器 + 轻量启动入口 ui.panel/ui.view）。内置 SSH/ssh2 已按批准移除；GitHub 权威协作仅保留本地工作区与已绑定 GitHub 分支交互，故障绝不静默降级。",
     "局部改动定向测，公共/高风险/版本改动跑一次完整检查，合并按实际变化补测；修改经受管 Git 留痕，禁止自动 stash/reset/强推或绕过确认/修订/锁守卫。保留已忽略的 .pi/ 与 changes/archive/redesign-governance-panel/，保留未合并工作区与发布追溯。",

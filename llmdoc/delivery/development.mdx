@@ -1,3 +1,15 @@
+---
+description: 本机构建、分级测试、浏览器验证及生成物管理。
+kind: guide
+relations:
+  related:
+    - delivery/publishing.mdx
+code:
+  paths:
+    - scripts/check*.cjs
+    - scripts/build.cjs
+    - test/checks.test.cjs
+---
 # 开发
 
 **小改定向测，公共改动全面测；合并看实际变化，不重复测试。** 需要 Node.js 22+。修改 TS 或规范说明后构建，不手改生成 JS、manifest 或包内说明。
@@ -57,10 +69,10 @@ npm run check -- --base BASE_FULL_SHA --head HEAD_FULL_SHA
 | web/、browser/workbench模块 | 同一HTTP服务/桥接/租约/打开器；web/workbench及真实HTTP浏览器回归 |
 | plugin/behaviors.ts、scripts/check-behaviors.cjs | 行为绑定和来源证据；behaviors测试，完整检查共享一次核心浏览器 |
 | scripts/、test/ | 手写工具和测试；发布/分发/检查入口属公共改动，full |
-| docs/ | 当前说明唯一手写来源；layout检查生成一致、链接和100行上限 |
+| llmdoc/ | 当前说明唯一手写来源；layout 检查生成一致、链接和100行上限 |
 | plugin/runtime/ | 生成JS及web复制资产；宿主与发布使用，不手改 |
 | plugin/manifest.json、main.js | 生成清单与固定转接入口，不手改 |
-| plugin/README.md、plugin/docs/ | 从docs生成并提交的安装包说明 |
+| plugin/README.md、plugin/docs/ | 从 llmdoc 主题与兼容入口生成的安装包说明 |
 | plugin/dist/ | 当前官方包；旧包可从Git取回 |
 | build/ | 忽略的编译中间文件、CLI/测试及分发产物 |
 
@@ -72,6 +84,6 @@ npm run check -- --base BASE_FULL_SHA --head HEAD_FULL_SHA
 
 ## 交付与接续
 
-按 [交付流程](releasing.md) 审查提交、同步 `main`/GitHub。源码、文档生成、全量单元/浏览器检查与 `mcp-skills` 分发包在 Antigravity、CLI 与 PI-Desktop 中完全通用；仅 `plugin/dist/*.piplug` 需在 PI-Desktop 内使用官方 `PluginCheck`/`PluginPack` 更新，不用脚本自制包。证据来源和合并复用规则见 [Git协作](../guides/git.md)。
+按 [交付流程](releasing.mdx) 审查提交、同步 `main`/GitHub。源码、文档生成、全量单元/浏览器检查与 `mcp-skills` 分发包在 Antigravity、CLI 与 PI-Desktop 中完全通用；仅 `plugin/dist/*.piplug` 需在 PI-Desktop 内使用官方 `PluginCheck`/`PluginPack` 更新，不用脚本自制包。证据来源和合并复用规则见 [Git协作](../collaboration/git.mdx)。
 
 在 Antigravity 或 CLI 会话可直接说“继续当前获批待办”，PI-Desktop 也可运行手动任务“接续项目：已批准待办”：均读取 `AGENTS.md`/`STATE.json`/看板，连续处理获批范围，完成/真实阻塞/需新授权时停止，不设后台定时唤醒或递归建会话。

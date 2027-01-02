@@ -1,3 +1,4 @@
+<!-- Generated from docs/ by scripts/build-docs.cjs. Do not edit. -->
 # Rust 原生版与 GitHub 云构建
 
 Windows x64 原生预览版 `0.15.0-alpha.3` 从 `scripts/rust/` 构建。下载的单个 EXE 不依赖 Node、Cargo、源码目录或已安装的 PI 插件。Git 功能需 PATH 中有可信 Git。仅在可信本地项目使用。

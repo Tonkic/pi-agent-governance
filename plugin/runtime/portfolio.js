@@ -9,6 +9,7 @@ const node_os_1 = require("node:os");
 const workspace_store_1 = require("./workspace-store");
 const execution_1 = require("./execution");
 const session_adapter_1 = require("./session-adapter");
+const knowledge_1 = require("./knowledge");
 const hash = (s) => (0, node_crypto_1.createHash)('sha256').update(s).digest('hex');
 const local = () => new workspace_store_1.WorkspaceStore((0, node_os_1.homedir)());
 async function optional(store, file) {
@@ -52,14 +53,21 @@ async function portfolio(g, checkSources = false) {
         }
     return { ...(0, execution_1.projectView)(p), revision: revision(raw), sourcesChecked: checkSources, stale };
 }
+function brief(p) {
+    const { ready, recovery, tasks } = (0, execution_1.projectView)(p);
+    return { ready, recovery, requirements: p.requirements.map(({ code, title, status }) => ({ code, title, status })),
+        tasks: tasks.filter(t => !['accepted', 'cancelled'].includes(t.status)).map(t => ({ code: t.code, version: t.version, status: t.status, current: t.current, reason: t.reason })) };
+}
 async function runEngineering(g, command, collection) {
     const op = command.operation, input = command.input ?? {};
+    if (op === 'knowledge')
+        return { documents: (await (0, knowledge_1.knowledge)(g.root))(input.files) };
     if (op === 'collect' && !collection)
         throw Error('collect needs an authenticated PI tool invocation');
     const execute = async () => {
         const { p, raw, board, dir, file, store, revision } = await read(g);
         if (op === 'snapshot')
-            return { ...(0, execution_1.projectView)(p), initialized: raw !== null, revision: revision(raw) };
+            return { ...(input.compact === true ? brief(p) : (0, execution_1.projectView)(p)), initialized: raw !== null, revision: revision(raw) };
         if (command.expectedRevision !== revision(raw))
             throw Error('Stale engineering revision');
         if (raw === null && op !== 'plan')
@@ -92,6 +100,8 @@ async function runEngineering(g, command, collection) {
                 throw Error('Final verification evidence required');
             input.evidence += ' · ' + entry.verification.evidence;
         }
+        const lookup = ['advance', 'reserve'].includes(op) ? await (0, knowledge_1.knowledge)(g.root) : null;
+        const route = (task) => lookup && task ? lookup([...(task.inputs ?? []), ...task.writes].slice(0, 200)) : [];
         let receipt;
         if (collection) {
             const collected = [], unavailable = [...collection.unavailable];
@@ -113,11 +123,11 @@ async function runEngineering(g, command, collection) {
             receipt = { collected, unavailable, reason: collection.reason };
         }
         else if (op === 'advance')
-            receipt = (0, session_adapter_1.advance)(p, input, g.root, scope);
+            receipt = (0, session_adapter_1.advance)(p, input, g.root, scope, route);
         else if (op === 'receive')
             receipt = (0, session_adapter_1.receive)(p, input, g.root);
         else
-            receipt = (0, execution_1.transition)(p, op, input, g.root, scope);
+            receipt = (0, execution_1.transition)(p, op, input, g.root, scope, route(p.tasks.find(t => t.code === input.task || t.id === input.task)));
         if (op === 'architecture') {
             const files = [...new Set(p.nodes.filter(n => n.kind === 'actual').flatMap(n => n.files))];
             const fingerprints = Object.create(null);
@@ -125,7 +135,7 @@ async function runEngineering(g, command, collection) {
                 fingerprints[f] = hash(await g.read(f));
             p['fingerprints'] = fingerprints;
         }
-        const view = (0, execution_1.projectView)(p), data = JSON.stringify(p);
+        const view = input.compact === true ? brief(p) : (0, execution_1.projectView)(p), data = JSON.stringify(p);
         if (Buffer.byteLength(data) > 1024 * 1024)
             throw Error('Engineering record exceeds 1 MiB; preserve original');
         if (raw === null)

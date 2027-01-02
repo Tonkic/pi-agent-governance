@@ -34,8 +34,8 @@ CLI 参数仅限 `--workspace` 与 `--action`；请求 JSON（最多 64KiB）与
 
 ## 工作与提交
 
-1. 先执行 `authority` / `inspect` / `read` 确认权威分支 SHA 与最新文档（仅限根说明及 `docs/`、`notes/` 下 ≤256KiB 的普通 UTF-8 Markdown，不读本地未提交草稿）。
-2. 在本地工作区按正常受管 Git 修改、运行测试、同步更新 `docs/` 并审查提交。
+1. 先执行 `authority` / `inspect` / `read` 确认权威分支 SHA 与最新文档（仅限根说明、`llmdoc/` 的根级或一层主题 MDX 以及 `docs/`、`notes/` 下 ≤256KiB 的普通 UTF-8 Markdown，不读本地未提交草稿）。
+2. 在本地工作区按受管 Git 修改、运行测试、同步更新 `llmdoc/` 并审查提交。
 3. 拿到干净工作区的完整 `HEAD` 后调用 `publish`：`target` 必须以 `agent/` 开头（工具自动追加 128 位随机后缀防冲突），历史须包含权威分支 SHA 且不含 `.remote-local`、`.secrets`、`.env` 或私钥路径。
 4. 在 GitHub 发起、审查并合并 PR；只有合入权威分支后才成为新权威。之后各端用正常 Git 拉取更新。
 

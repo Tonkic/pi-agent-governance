@@ -1,7 +1,7 @@
 <!-- Generated from docs/ by scripts/build-docs.cjs. Do not edit. -->
 # Git 协作
 
-为协调任务与写入型子代理分配独立分支和 worktree，严格校验修改范围、差异快照与提交证据。需 Git 2.31+ 且已完成初始提交。
+主会话在协调 worktree 内完成写入；临时子代理只读，不分配分支。以下 worker 操作仅供现有外部 Git 协作流程使用，严格校验修改范围、差异快照与提交证据。需 Git 2.31+ 且已完成初始提交。
 
 ## 浏览器提交图
 

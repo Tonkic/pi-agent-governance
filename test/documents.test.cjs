@@ -18,6 +18,16 @@ async function fixture(t) {
     read: rel => documents(root, { action: 'read', path: rel }) };
 }
 const paths = result => result.files.map(file => file.path);
+
+test('llmdoc: only root and one topic MDX are readable, not the ledger or nested files', async t => {
+  const f=await fixture(t);
+  const valid=['llmdoc/architecture.mdx','llmdoc/workflow/handoff.mdx'];
+  const invalid=['llmdoc/meta.json','llmdoc/old.md','llmdoc/a/b/extra.mdx','llmdoc/.private/x.mdx','notes/no.mdx'];
+  for(const file of [...valid,...invalid])await f.put(file, '# safe');
+  assert.deepEqual(paths(await f.list()),valid);
+  for(const file of valid)assert.equal((await f.read(file)).content,'# safe');
+  for(const file of invalid)await rejects(f.read(file));
+});
 async function rejects(promise, pattern = /^(?:Invalid document(?:s request| path| workspace)|Document (?:unavailable|workspace mismatch))$/) {
   await assert.rejects(promise, error => { assert.match(error.message, pattern); return true; });
 }

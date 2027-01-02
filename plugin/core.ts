@@ -24,7 +24,7 @@ export class Governance extends WorkspaceStore {
         '# Agent workflow\n\n' +
         'Read STATE.json and README.md before work. Resume the active task or start its approved ' +
         'followUp; otherwise wait for human direction.\n' +
-        'STATE is the sole task definition: goal, criteria, scope, constraints, current, next, blocked.\n' +
+        'STATE records repository scope and intent. Use engineering for task progress; consult llmdoc/ when present.\n' +
         'Read further docs or relevant source only as needed; no mandatory layer traversal.\n' +
         'Run checks, update necessary usage docs, verify, then close with a knowledge summary.\n' +
         'Docs contain purpose and usage only. Notes and temporary findings are optional.\n' +
@@ -93,7 +93,7 @@ export class Governance extends WorkspaceStore {
               ? 100
               : p === 'docs/architecture.md' || p === 'docs/reference/architecture.md'
                 ? 200
-                : p.startsWith('docs/')
+                : p.startsWith('docs/') || p.startsWith('llmdoc/')
                   ? 100
                   : null;
       if (max && (await this.read(p)).trimEnd().split('\n').length > max)
@@ -112,8 +112,8 @@ export class Governance extends WorkspaceStore {
     const contents: Record<string, string> = Object.create(null);
     let size = 0;
     for (const p of a.files) {
-      if (index < 2 && !(p.startsWith('docs/') || p === 'AGENTS.md' || p === 'README.md'))
-        throw Error('Docs/contracts must come from README.md, docs/ or AGENTS.md');
+      if (index < 2 && !(p.startsWith('docs/') || /^llmdoc\/(?:[^/]+\/)?[^/]+\.mdx$/.test(p) || p === 'AGENTS.md' || p === 'README.md'))
+        throw Error('Docs/contracts must come from README.md, docs/ or AGENTS.md or llmdoc topics');
       if (index === 2 && !p.startsWith('notes/')) throw Error('Notes must come from notes/');
       contents[p] = await this.read(p);
       size += contents[p].length;
@@ -175,7 +175,7 @@ export class Governance extends WorkspaceStore {
         const prefix = ['pitfall', 'decision'].includes(key) ? 'notes/' : 'docs/';
         if (
           typeof d.path !== 'string' ||
-          !(d.path.startsWith(prefix) || (prefix === 'docs/' && d.path === 'README.md'))
+          !(d.path.startsWith(prefix) || (prefix === 'docs/' && (d.path === 'README.md' || /^llmdoc\/(?:[^/]+\/)?[^/]+\.mdx$/.test(d.path))))
         )
           throw Error(`${key} requires ${prefix} or README reference`);
         const content = await this.read(d.path);

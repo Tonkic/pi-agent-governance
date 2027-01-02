@@ -7,6 +7,7 @@ node_modules/
 
 # Disposable compiled tooling and tests; plugin/runtime is versioned for packaging.
 /build/
+/.llmdoc-tmp/cache/
 /scripts/rust/target/
 /scripts/rust/ui/target/
 /scripts/rust/desktop/target/

@@ -4,13 +4,13 @@ exports.advance = advance;
 exports.receive = receive;
 const execution_1 = require("./execution");
 const engineering_1 = require("./engineering");
-// This adapter produces calls for the current conversation. It does not own a
-// worker process or subscribe to undocumented cross-plugin events.
-function advance(p, input, root, scope) {
-    if (!Number.isInteger(input.capacity) || input.capacity < 0 || input.capacity > 32)
-        throw Error('Invalid PI capacity');
+// Task is the only new delegation route. Old session receipts still drain below.
+function advance(p, input, root, scope, route = () => []) {
+    const capacity = input.capacity ?? Math.min(10, p.limit);
+    if (!Number.isInteger(capacity) || capacity < 0 || capacity > 10)
+        throw Error('Invalid subagent capacity');
     const live = p.tasks.filter(t => ['reserved', 'running', 'unknown'].includes(t.status));
-    const slots = Math.min(input.capacity, Math.max(0, p.limit - live.length));
+    const slots = Math.min(capacity, Math.max(0, p.limit - live.length));
     const dispatches = [];
     for (const code of (0, execution_1.projectView)(p).ready) {
         if (dispatches.length >= slots)
@@ -20,7 +20,7 @@ function advance(p, input, root, scope) {
             continue;
         if (p.budget !== null && (!input.estimate || (0, execution_1.projectView)(p).spent + input.estimate > p.budget))
             break;
-        const { dispatch, attempt } = (0, execution_1.transition)(p, 'reserve', { task: code, provider: 'pi', model: input.model, estimate: input.estimate, capacity: slots }, root, scope);
+        const { dispatch, attempt } = (0, execution_1.transition)(p, 'reserve', { task: code, provider: 'subagent', estimate: input.estimate }, root, scope, route(t));
         dispatches.push({ task: code, version: t.version, attempt, dispatch });
     }
     return { dispatches };

@@ -61,7 +61,7 @@
 - **`context`**：按需读取上下文文件（`layer` 为 `docs`/`contract`/`notes`/`source`，非 `docs` 层附 `reason`；单次最多 10 文件、40,000 字符）。验证后新增上下文路径会立即清除验证和知识门禁，返回值与磁盘都恢复为 `working`；仅读取已登记路径不会因此失效。
 - **`route`**：根据 `files`、`modules`、`architecture` 等特征给出模型档位建议（仅供参考，不自动切换宿主模型）。
 - **`gate`**：兼容旧版五问知识门禁接口。
-- **文档行数上限**：`AGENTS.md` ≤60 行、`README.md` ≤150 行、`docs/reference/architecture.md` ≤200 行、其余 `docs/` 专题 ≤100 行。
+- **文档行数上限**：`AGENTS.md` ≤60 行、`README.md` ≤150 行、`llmdoc/` 专题（含元数据）≤100 行。
 
 ## 相关指南与限制
 

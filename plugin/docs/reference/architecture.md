@@ -16,7 +16,8 @@
 | `browser.ts`、`browser-open.ts` | `127.0.0.1` HTTP 服务、只读 API/静态白名单、会话凭据与页面租约、系统浏览器打开器 | `startBrowserConsole`、`openBrowser` |
 | `governance-contract.ts`、`tool.ts` | 原有 25 个动作及 engineering 分派；不开放设计确认或丢弃 | `Command`、`targets` |
 | `engineering.ts`、`execution.ts` | 计划、依赖计算、执行尝试、验收和交付 | `plan`、`topology`、`transition` |
-| `portfolio.ts`、`session-adapter.ts` | 锁内切换与快照、Git 验证、PI 任务书及回执 | `runEngineering`、`advance`、`receive` |
+| `portfolio.ts`、`session-adapter.ts` | 锁内快照、Git 验证、临时 Task 任务书；仅兼容旧 PI 回执 | `runEngineering`、`advance`、`receive` |
+| `knowledge.ts` | 按输入路径解析 llmdoc 主题和必读前置，不将正文自动放入任务书 | `knowledge` |
 | `task-state.ts` | 不访问磁盘的 v1 任务状态解析、启动与进度转换、验证失效、任务意图与工作区修订指纹 | `parseState`、`begin`、`progress` |
 | `core.ts` | 按契约分派命令，协调状态读写、文档预算、文件验证和归档 | `Governance.run` |
 | `workspace-store.ts` | 安全路径、原子替换与跨进程独占锁。同进程同工作区的受锁快照按序读取；外部占锁时读取最多退避 6 次，写入仍立即拒绝冲突，不重放回调或清除外部锁 | `WorkspaceStore.query`、`locked` |
@@ -27,7 +28,7 @@
 | `git-history.ts`、`renderer/git-history.ts` | 本地提交 DAG 批次读取、第一父差异与只读弹窗详情 | `gitHistory`、`governance.gitHistory` |
 | `operations.ts` | 保留底层历史兼容实现；现行 PI 入口仅调用 `localSession` 核实本地会话身份 | `localSession` |
 | `behaviors.ts` | 读取编号说明、绑定配置与本机隔离浏览器检查证据 | `behaviorSnapshot` |
-| `documents.ts`、`renderer/documents.ts` | 受限 Markdown 扫描、正文安全渲染与内部链接/标题定位（无写入） | `documents`、`governance.documents` |
+| `documents.ts`、`renderer/documents.ts` | 受限 Markdown/MDX 扫描、正文安全渲染与内部链接/标题定位（不执行组件） | `documents`、`governance.documents` |
 | `collaboration-cli.ts`、`collaboration.ts`、`collaboration-program.ts` | 显式 GitHub 分支绑定优先解析、隔离 bare 仓库权威文档读取与独立分支推送/核对 | `collaborate`、`authority`、`collaborationProgram` |
 | `renderer/` | `super.ts` 按工程快照展示分层架构、DAG、看板、团队和档案，未切换项目保留原四页 | `panel.ts`、`shell.ts`、`super.ts` |
 
@@ -41,8 +42,9 @@ PI-Desktop 工具 → main.ts → core.ts → STATE / .governance
 PI 命令 / PI 或 MCP governance_ui → workbench-tool → BrowserWorkbench → browser.ts (127.0.0.1)
 浏览器只读请求 → renderer 白名单 → web/bridge.js 白名单 → browser.ts 只读白名单 → panel.ts
 人工独立 CLI → web/server.ts → browser.ts
-文档阅读 → panel.ts → documents.ts → 根说明 / docs / notes（只读）
-MCP 资源/提示、宿主 Skill → skills/architecture-copilot/
+文档阅读 → panel.ts → documents.ts → 根说明 / llmdoc / docs / notes（只读）
+MCP 资源/提示、宿主 Skill → skills/super-agent/（临时只读 Task）与 skills/architecture-copilot/
+engineering → portfolio → knowledge → llmdoc 元数据 → 任务书路径 / 直接前置摘要
 受管 Git → core.ts → git.ts → Git common directory (pi-governance/)
 GitHub 权威协作 CLI → collaboration.ts (.remote-local/github.json) → 临时隔离 bare 仓库
 ```

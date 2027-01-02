@@ -5,7 +5,7 @@
   const words = {
     en: {
       title: 'Project documents', library: 'Document library',
-      hint: 'Read-only · root guides, docs/ (start, guides, reference, ops or domain folders) and notes/ Markdown. Listed internal documents and headings can be opened here; external links, images and HTML stay text.',
+      hint: 'Read-only · llmdoc topics, root guides, docs/ and notes/. Internal documents and headings open here; MDX, HTML and external resources never execute.',
       refresh: 'Refresh documents', search: 'Search titles or paths',
       choose: 'Choose a topic below or from the left directory',
       empty: 'No matching Markdown documents', waiting: 'Connect to a project first', loading: 'Reading…',
@@ -39,7 +39,7 @@
     },
     zh: {
       title: '项目文档', library: '文档目录',
-      hint: '只读 · 按意图组织根说明、docs/（快速开始、协作工作流、架构参考、开发交付或业务域）与 notes/。内部文档和标题可直接跳转；外部链接、图片和 HTML 仅显示文本。',
+      hint: '只读 · llmdoc 主题、根说明、docs/ 与 notes/。内部文档和标题可直接跳转；不执行 MDX 组件、HTML 或外部资源。',
       refresh: '刷新文档', search: '搜索标题或文件名',
       choose: '按下方四象限意图选读，或从左侧目录切换专题',
       empty: '没有匹配的 Markdown 文档', waiting: '请先连接项目', loading: '正在读取…',
@@ -134,7 +134,7 @@
     if (learned && learned.length <= 80) return learned;
     const known = w().titles[filePath];
     if (known) return known;
-    const base = filePath.split('/').pop()?.replace(/\.md$/i, '') || filePath;
+    const base = filePath.split('/').pop()?.replace(/\.mdx?$/i, '') || filePath;
     if (base.toLowerCase() === 'readme') {
       const parent = filePath.split('/').slice(-2, -1)[0];
       return parent ? `${parent} README` : 'README';
@@ -150,6 +150,11 @@
     if (filePath.startsWith('docs/guides/')) return { key: 'guides', label: g.guides, order: 2 };
     if (filePath.startsWith('docs/reference/')) return { key: 'reference', label: g.reference, order: 3 };
     if (filePath.startsWith('docs/ops/')) return { key: 'ops', label: g.ops, order: 4 };
+    if (filePath.startsWith('llmdoc/')) {
+      const parts = filePath.split('/');
+      const topic = parts.length === 3 ? parts[1] : g.overview;
+      return { key: `llmdoc:${topic}`, label: `llmdoc · ${topic}`, order: 1 };
+    }
     if (filePath.startsWith('docs/')) {
       const parts = filePath.split('/');
       if (parts.length >= 3) return { key: `domain:${parts[1]}`, label: `${g.docs} · ${parts[1]}`, order: 5 };
@@ -452,7 +457,8 @@
       const result = await invoke('governance.documents', { action: 'read', path: file });
       if (!current(owner, project, request)) return;
       if (result.workspace !== project || result.path !== file || typeof result.content !== 'string' || result.content.length > 262144) throw Error('Invalid document response');
-      renderMarkdown(result.content); hasBody = true; readMessage = '';
+      const bodyText = file.endsWith('.mdx') ? result.content.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '') : result.content;
+      renderMarkdown(bodyText); hasBody = true; readMessage = '';
       renderList();
       if (moveFocus && active()) { if (narrow()) library.open = contents.open = false; body.focus({ preventScroll: true }); body.scrollIntoView({ block: 'start', behavior: 'instant' }); }
       if (fragment && active()) jump(fragment);

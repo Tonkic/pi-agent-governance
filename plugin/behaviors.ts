@@ -11,8 +11,8 @@ function pathCheck(file, document = false) {
     typeof file !== 'string' ||
     file.length > 240 ||
     (document
-      ? !/^docs\/.+\.md$/.test(file)
-      : !/^(?:plugin|src|test|scripts|types|docs)\//.test(file))
+      ? !/^(?:docs\/.+\.md|llmdoc\/(?:[^/]+\/)?[^/]+\.mdx)$/.test(file)
+      : !/^(?:plugin|src|test|scripts|types|docs|llmdoc)\//.test(file))
   )
     throw Error('Invalid behavior source path');
 }
@@ -68,7 +68,7 @@ async function behaviorContract(g) {
     fingerprints: any = {};
   let size = 0;
   for (const file of files) {
-    pathCheck(file, file.endsWith('.md') && file.startsWith('docs/'));
+    pathCheck(file, (file.endsWith('.md') && file.startsWith('docs/')) || file.startsWith('llmdoc/'));
     const content = await g.read(file);
     size += content.length;
     if (size > 500000) throw Error('Behavior contract exceeds read budget');

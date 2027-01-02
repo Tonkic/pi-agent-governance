@@ -1,3 +1,15 @@
+---
+description: 旧工作项兼容读取、源码架构指纹和工作区修订。
+kind: reference
+relations:
+  related:
+    - workbench/architecture-design.mdx
+code:
+  paths:
+    - plugin/project.ts
+    - plugin/renderer/graph*.ts
+    - test/project.test.ts
+---
 # 项目工作项与架构数据接口
 
 通过 `governance` 工具管理三栏工作项（待办 → 进行中 → 已完成）与源码架构图。功能按文档实现并通过实际测试后即完成，不设独立二次验收。
@@ -32,7 +44,7 @@
 
 - **PI-Desktop**：通过可信 `sessionId` 核实本地会话身份，缺失或跨项目会话直接拒绝。
 - **MCP 宿主**：通过启动参数 `--workspace`（或 Claude 官方 `CLAUDE_PROJECT_DIR`）固定绑定项目；切换项目需更新连接配置。
-- **工作台启停**：统一通过 `governance_ui`（`open` / `close` / `status`，启停需 `confirmed: true`）管理本地浏览器页面，详见 [浏览器工作台](../start/web-console.md)。
+- **工作台启停**：统一通过 `governance_ui`（`open` / `close` / `status`，启停需 `confirmed: true`）管理本地浏览器页面，详见 [浏览器工作台](web-console.mdx)。
 
 ## 可选源码架构
 

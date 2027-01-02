@@ -58,10 +58,10 @@ npm run check -- --base BASE_FULL_SHA --head HEAD_FULL_SHA
 | web/、browser/workbench模块 | 同一HTTP服务/桥接/租约/打开器；web/workbench及真实HTTP浏览器回归 |
 | plugin/behaviors.ts、scripts/check-behaviors.cjs | 行为绑定和来源证据；behaviors测试，完整检查共享一次核心浏览器 |
 | scripts/、test/ | 手写工具和测试；发布/分发/检查入口属公共改动，full |
-| docs/ | 当前说明唯一手写来源；layout检查生成一致、链接和100行上限 |
+| llmdoc/ | 当前说明唯一手写来源；layout 检查生成一致、链接和100行上限 |
 | plugin/runtime/ | 生成JS及web复制资产；宿主与发布使用，不手改 |
 | plugin/manifest.json、main.js | 生成清单与固定转接入口，不手改 |
-| plugin/README.md、plugin/docs/ | 从docs生成并提交的安装包说明 |
+| plugin/README.md、plugin/docs/ | 从 llmdoc 主题与兼容入口生成的安装包说明 |
 | plugin/dist/ | 当前官方包；旧包可从Git取回 |
 | build/ | 忽略的编译中间文件、CLI/测试及分发产物 |
 

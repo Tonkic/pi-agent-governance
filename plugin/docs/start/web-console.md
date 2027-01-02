@@ -41,7 +41,8 @@ node build/web/server.js --workspace D:/projects/example --port 4719  # 可选�
 
 ## 项目文档阅读
 
-只读扫描根目录说明（`README.md`、`AGENTS.md`、`CHANGELOG.md`、`CONTRIBUTING.md`、`LICENSE.md`）及 `docs/`、`notes/` 下的 `.md` 文件：
+只读扫描根说明、`docs/` 与 `notes/` 的 Markdown，以及 `llmdoc/` 根级和一层主题的 `.mdx`。不执行组件、不展示元数据台账。
+
 
 - **分类与选读**：左栏按 `项目入口 / 快速开始 / 协作工作流 / 架构与参考 / 开发与交付`（或业务域目录）分组显示中文标题与路径，默认折叠 `notes/archive/`；未选文档时正中展示四象限选读卡片。
 - **排版与交互**：支持 `16px–20px` 字号调节、专注模式、实时阅读进度条、本页目录跟随高亮，以及标题/文件名双搜索。

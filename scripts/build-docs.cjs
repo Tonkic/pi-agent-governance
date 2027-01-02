@@ -1,25 +1,17 @@
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
-const docFiles = [
-  'README.md',
-  'start/mcp.md',
-  'start/web-console.md',
-  'guides/doc-driven.md',
-  'guides/documentation.md',
-  'guides/git.md',
-  'guides/collaboration.md',
-  'reference/architecture.md',
-  'reference/super-agent.md',
-  'reference/governance.md',
-  'reference/project.md',
-  'reference/architecture-design.md',
-  'reference/behavior-workspace.md',
-  'ops/development.md',
-  'ops/publishing.md',
-  'ops/releasing.md',
-  'ops/ui-sources.md'
-];
+const { sources, packageBody } = require('./docs-map.cjs');
+const docFiles = ['README.md', ...Object.keys(sources)];
+function sourceFile(file) { return file==='README.md' ? 'docs/README.md' : `llmdoc/${sources[file]}`; }
+function body(file,text) {
+  if(file!=='README.md') return packageBody(file,text);
+  return text.replace(/\]\(\.\.\/llmdoc\/([^)]+)\)/g,(_,target)=>{
+    const entry=Object.entries(sources).find(([,v])=>v===target);
+    if(!entry) throw Error('Missing package mapping: '+target);
+    return `](${entry[0]})`;
+  });
+}
 const marker = '<!-- Generated from docs/ by scripts/build-docs.cjs. Do not edit. -->\n';
 const repository = 'https://github.com/Tonkic/pi-agent-governance/blob/main/';
 function render(text, entry = false) {
@@ -76,20 +68,21 @@ function generate(root) {
   const output = path.join(plugin, 'docs');
   for (const dir of [plugin, source, output]) checkDirectory(dir);
   const subdirs = new Set(docFiles.map((f) => path.posix.dirname(f)).filter((d) => d !== '.'));
+  checkDirectory(path.join(root,'llmdoc'));
   for (const sub of subdirs) {
-    checkDirectory(path.join(source, sub));
     checkDirectory(path.join(output, sub));
   }
   const expected = new Map(
     docFiles.map((file) => {
-      const input = path.join(source, file);
+      const input = path.join(root, sourceFile(file));
+      checkDirectory(path.dirname(input));
       regular(input);
-      return [path.join(output, file), render(fs.readFileSync(input, 'utf8'))];
+      return [path.join(output, file), render(body(file,fs.readFileSync(input,'utf8')))];
     })
   );
   expected.set(
     path.join(plugin, 'README.md'),
-    render(fs.readFileSync(path.join(source, 'README.md'), 'utf8'), true)
+    render(body('README.md',fs.readFileSync(path.join(source, 'README.md'), 'utf8')), true)
   );
   // Preflight every output before writing anything. Never delete unknown/user files.
   inspectExisting(output, new Set(docFiles), subdirs);
@@ -103,5 +96,5 @@ function generate(root) {
   for (const sub of subdirs) fs.mkdirSync(path.join(output, sub), { recursive: true });
   for (const [target, text] of expected) fs.writeFileSync(target, text, 'utf8');
 }
-module.exports = { docFiles, marker, render, generate };
+module.exports = { docFiles, sourceFile, body, marker, render, generate };
 if (require.main === module) generate(path.resolve(__dirname, '..'));

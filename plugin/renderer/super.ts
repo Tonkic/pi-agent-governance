@@ -60,7 +60,10 @@ const superView = (() => {
   function attempt(parent:HTMLElement,a:any){
     const box=el('article',parent,'','sa-record');
     el('strong',box,`${states[a.status]} · ${a.model||a.provider}`);
-    line(box,'尝试 / 版本',a.id+' / '+a.version);line(box,'会话',a.sessionId||'主会话 / 未绑定');
+    line(box,'尝试 / 版本',a.id+' / '+a.version);
+    if(a.provider==='subagent') line(box,'临时子代理',a.delegationId||'待绑定');
+    else line(box,'会话',a.sessionId||'主会话');
+    if(a.documents?.length)line(box,'交接文档',a.documents);
     if(a.messageId)line(box,'消息',a.messageId);
     line(box,'开始',new Date(a.started).toLocaleString());line(box,'耗时',Math.max(0,Math.floor(((a.ended?Date.parse(a.ended):Date.now())-Date.parse(a.started))/1000))+' s');
     line(box,'Token / 费用',`${a.tokens??'未知'} / ${a.cost??'未知'}`);
@@ -179,8 +182,10 @@ const superView = (() => {
       const board=el('div',root,'','sa-cards');
       for(const [status,title] of Object.entries(states)) {const rows=tasks.filter(t=>t.status===status);if(!rows.length)continue;const group=section(`${title} · ${rows.length}`,board);for(const t of rows)taskRow(group,t)}
     }else if(page==='team'){
-      for(const a of [...p.attempts].reverse()){const t=tasks.find(t=>t.id===a.task),group=section(`${t.role} · ${t.code} ${t.title}`);taskRow(group,t);attempt(group,a)}
-      if(!p.attempts.length)el('p',root,'尚未派发任务');
+      const active=p.attempts.filter(a=>['reserved','running','unknown'].includes(a.status));
+      for(const a of active.reverse()){const t=tasks.find(t=>t.id===a.task),group=section(`${t.role} · ${t.code} ${t.title}`);taskRow(group,t);attempt(group,a)}
+      if(!active.length)el('p',root,'当前没有执行中的任务。');
+      btn(root,'查看历史报告与验收证据 →',()=>{q='';jump('history')});
     }else if(page==='history'){
       const input=el('input',root) as HTMLInputElement;input.type='search';input.placeholder='搜索需求、任务、模块、会话、提交或正文';input.value=q;
       const list=el('div',root);

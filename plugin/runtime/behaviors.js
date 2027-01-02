@@ -11,8 +11,8 @@ function pathCheck(file, document = false) {
     if (typeof file !== 'string' ||
         file.length > 240 ||
         (document
-            ? !/^docs\/.+\.md$/.test(file)
-            : !/^(?:plugin|src|test|scripts|types|docs)\//.test(file)))
+            ? !/^(?:docs\/.+\.md|llmdoc\/(?:[^/]+\/)?[^/]+\.mdx)$/.test(file)
+            : !/^(?:plugin|src|test|scripts|types|docs|llmdoc)\//.test(file)))
         throw Error('Invalid behavior source path');
 }
 function validateBindings(value) {
@@ -67,7 +67,7 @@ async function behaviorContract(g) {
     const contents = {}, fingerprints = {};
     let size = 0;
     for (const file of files) {
-        pathCheck(file, file.endsWith('.md') && file.startsWith('docs/'));
+        pathCheck(file, (file.endsWith('.md') && file.startsWith('docs/')) || file.startsWith('llmdoc/'));
         const content = await g.read(file);
         size += content.length;
         if (size > 500000)

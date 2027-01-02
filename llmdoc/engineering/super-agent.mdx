@@ -1,0 +1,43 @@
+---
+description: 需求拆分、临时只读子代理、任务交接、验收与中断恢复。
+kind: architecture
+relations:
+  requires:
+    - knowledge/maintenance.mdx
+  related:
+    - collaboration/git.mdx
+    - engineering/governance.mdx
+code:
+  paths:
+    - plugin/execution.ts
+    - plugin/engineering.ts
+    - plugin/portfolio.ts
+    - plugin/session-adapter.ts
+    - plugin/skills/super-agent/*.md
+    - test/engineering.test.cjs
+    - plugin/renderer/super.ts
+---
+# Super Agent：一次委托，按需接续
+
+在当前对话提出目标，比如“增加每日任务完成通知，完成后给我测试结果”。主会话负责需求、边界、实现、测试与交付。简单任务直接做，只有方向歧义、真实阻塞和越权操作才询问用户。
+
+## 为什么不保留开发会话
+
+新工作只有一种委派方式：临时只读子代理。宿主负责执行资源的生命周期，不创建持久聊天，不选择模型，不要求 Session Orchestrator。没有 Task 工具时由主会话直接核实。命令、代码修改和提交均留给主会话；任务书不是授权或沙箱。
+
+工作台的 AI 团队只显示预留、执行和未决尝试；报告进入待验证后不再占用活动席位，证据仍可从任务详情和开发记录检索。不会自动删除宿主历史。旧版已派发的 PI 尝试可以按原标识通过 `collect` 或 `receive` 收尾，不能新建。
+
+## 任务生命周期
+
+1. 主会话读取仓库规则和旧需求。`engineering/snapshot` 取 revision，`plan` 提交用户原话、分析、边界、验收和任务书。`input.compact:true` 只取未完成工作、需求摘要与本次回执，避免反复传送档案。完整字段见包内 `skills/super-agent/protocol.md`。
+2. 每个需求与任务分别使用不可变 UUID 和 R/T 展示编号。拓扑列只决定图上位置；直接前置全部 accepted 后才就绪，无关分支失败不阻塞。跨需求可引用已有 T 号。
+3. `advance` 在锁内检查容量、预算和依赖，批量预留只读任务。返回的 `dispatch` 是宿主 Task 参数，不代表已经发出。主会话调用 Task 后用 `bind` 保存真实 `delegationId`，不得复用旧子代理。写入任务通过 `reserve` 在主会话串行处理。
+4. 只传本任务、相关文档路径和每项直接前置最多 320 字摘要。主会话检查子代理返回的任务号、尝试和证据后，以相同 `delegationId` 和版本 `report`。拒绝错配、重放冲突和越界写入。`review` 登记实际验收，未通过时必须说明原因。
+5. 超时或中断先查 `recovery`。`unknown` 仍占位；确认终止或确实未发出才 `reconcile` 后 `retry`。新尝试保留旧证据。`replan` 失效受影响下游，不重做无关任务。不得轮询或擅自重派。
+6. 核对知识变化并更新对应主题。写入型 Git 工程在[受管协调工作区](../collaboration/git.mdx)集成复测；`deliver` 检查所有任务已通过、工作区干净、实际 HEAD 已验证且包含当前成果。历史失败提交不是交付物。
+
+## 数据与迁移
+
+- 工程档案为用户主目录 `.pi-agent-governance/<工作区摘要>/project.json`，不随 Git 上传。每个 worktree 和系统用户分别保存。单文件上限 1 MiB，超限保留原记录并拒绝写入。不读取聊天库，不保存私有推理；输入需脱敏，文件未加密。
+- 切换前停止旧写端。首个 plan 先校验旧看板、备份并核对原看板和 STATE，再原子落盘。旧卡按原 ID 归档，不冒充通过验收的 T。切换失败原文件仍有效。旧写端更改看板会报冲突，必须核对新旧记录，不能覆盖新档案。
+- 本机状态与 Git 中的[长期知识](../knowledge/maintenance.mdx)分离。文档不维护实时进度，重开不依赖任何子会话。超出授权、宿主停止或无可执行工作时不会启动后台模型。

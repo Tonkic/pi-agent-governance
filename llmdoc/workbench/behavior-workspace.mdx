@@ -1,3 +1,15 @@
+---
+description: 项目切换、迟到响应、旧服务撤销与只读约束。
+kind: reference
+relations:
+  related:
+    - workbench/web-console.mdx
+code:
+  paths:
+    - plugin/workbench.ts
+    - plugin/renderer/panel.ts
+    - test/workbench*.cjs
+---
 # 切换与只读项目
 
 所有宿主使用固定项目的只读工作台。PI切换工作区撤销旧服务，需重新请求打开；MCP绑定启动项目，切换后重建连接。不猜“最近项目”。
@@ -16,6 +28,6 @@
 
 ## 验证边界
 
-关联检查使用隔离Chromium、临时项目和模拟宿主事件；实际HTTP拒绝及MCP更新另有回归。它们不证明已安装宿主、物理触屏或SSH远端通过。检查机制留在开发流程，不另设“行为文档”页，见[开发检查](../guides/doc-driven.md)。
+关联检查使用隔离Chromium、临时项目和模拟宿主事件；实际HTTP拒绝及MCP更新另有回归。它们不证明已安装宿主、物理触屏或SSH远端通过。检查机制留在开发流程，不另设“行为文档”页，见[开发检查](../engineering/workflow.mdx)。
 
 Docs说明当前功能与架构，Notes仅按需追溯；修改说明不是新任务授权，范围仍以STATE为准。

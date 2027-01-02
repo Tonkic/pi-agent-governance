@@ -21,7 +21,8 @@ function documentPath(value) {
     const parts = value.split('/');
     if (!parts.every(component) || parts.length > limits.depth ||
         !(rootFiles.includes(value) ||
-            (parts.length >= 2 && ['docs', 'notes'].includes(parts[0]) && value.endsWith('.md'))))
+            (parts.length >= 2 && ['docs', 'notes'].includes(parts[0]) && value.endsWith('.md')) ||
+            (parts[0] === 'llmdoc' && parts.length >= 2 && parts.length <= 3 && value.endsWith('.mdx'))))
         throw Error('Invalid document path');
     return value;
 }
@@ -134,7 +135,7 @@ async function list(root) {
                         }
                         await walk(child);
                     }
-                    else if (name.endsWith('.md'))
+                    else if (child.startsWith('llmdoc/') ? child.split('/').length <= 3 && name.endsWith('.mdx') : name.endsWith('.md'))
                         add(child, stat);
                 }
                 catch { /* Unavailable or unsafe entries are never exposed. */ }
@@ -153,10 +154,19 @@ async function list(root) {
         }
         catch { /* Optional root file. */ }
     }
-    for (const rel of ['docs', 'notes']) {
+    for (const rel of ['llmdoc', 'docs', 'notes']) {
         if (stopped()) {
             truncated = true;
             break;
+        }
+        if (rel === 'llmdoc') {
+            try {
+                if (!(await safeEntry(root, rel)).stat.isDirectory())
+                    continue;
+            }
+            catch {
+                continue;
+            }
         }
         entries++;
         await walk(rel);

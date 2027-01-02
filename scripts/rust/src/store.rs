@@ -39,6 +39,11 @@ pub(crate) fn component(name: &str) -> bool {
 }
 pub(crate) fn document(rel: &str) -> bool {
     ROOT_DOCS.contains(&rel)
+        || (rel.starts_with("llmdoc/")
+            && rel.ends_with(".mdx")
+            && rel.len() <= 2048
+            && rel.split('/').count() <= 3
+            && rel.split('/').all(component))
         || ((rel.starts_with("docs/") || rel.starts_with("notes/"))
             && rel.ends_with(".md")
             && rel.len() <= 2048
@@ -218,7 +223,7 @@ impl Workspace {
         let mut stack: Vec<_> = ROOT_DOCS
             .iter()
             .copied()
-            .chain(["docs", "notes"])
+            .chain(["llmdoc", "docs", "notes"])
             .rev()
             .map(str::to_owned)
             .collect();
@@ -282,6 +287,11 @@ impl Workspace {
 #[test]
 fn document_boundary() {
     assert!(document("docs/start/介绍.md"));
+    assert!(document("llmdoc/architecture.mdx"));
+    assert!(document("llmdoc/hosts/rust-cloud.mdx"));
+    assert!(!document("llmdoc/meta.json"));
+    assert!(!document("llmdoc/a/b/nested.mdx"));
+    assert!(!document("llmdoc/.hidden/file.mdx"));
     for p in [
         ".env",
         "docs/../README.md",

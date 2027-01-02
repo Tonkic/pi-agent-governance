@@ -417,6 +417,7 @@ pub fn patch(v: &Value) -> String {
 pub fn documents(v: &Value) -> String {
     let mut html = String::new();
     for (prefix, title) in [
+        ("llmdoc/", "工程知识"),
         ("docs/start/", "快速开始"),
         ("docs/guides/", "工作流"),
         ("docs/reference/", "接口参考"),
@@ -430,6 +431,7 @@ pub fn documents(v: &Value) -> String {
             if !raw.starts_with(prefix)
                 || prefix.is_empty()
                     && [
+                        "llmdoc/",
                         "docs/start/",
                         "docs/guides/",
                         "docs/reference/",
@@ -445,6 +447,7 @@ pub fn documents(v: &Value) -> String {
                 .rsplit('/')
                 .next()
                 .unwrap_or(raw)
+                .trim_end_matches(".mdx")
                 .trim_end_matches(".md");
             let name = esc(match name {
                 "README" => "项目概览",
@@ -525,8 +528,17 @@ pub fn reader(v: &Value, files: &HashSet<String>) -> String {
     }
     let mut link_open = false;
     let mut anchors = HashSet::new();
+    let raw = s(&v["content"]);
+    let content = if s(&v["path"]).ends_with(".mdx") {
+        raw.strip_prefix("---\n")
+            .and_then(|text| text.split_once("\n---\n"))
+            .or_else(|| raw.strip_prefix("---\r\n").and_then(|text| text.split_once("\r\n---\r\n")))
+            .map_or(raw, |(_, body)| body)
+    } else {
+        raw
+    };
     let events = Parser::new_ext(
-        s(&v["content"]),
+        content,
         Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH,
     )
     .filter_map(|ev| match ev {

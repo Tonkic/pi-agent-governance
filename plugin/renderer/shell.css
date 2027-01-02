@@ -111,7 +111,7 @@
 @media (forced-colors:active) { .nav-logo { border: 1px solid CanvasText; } .completion-ring svg, .stage-distribution { border: 1px solid CanvasText; } .ring-fill { stroke: Highlight; } }
 
 /* Engineering workspace; legacy navigation is retained only before migration. */
-[data-super] :is(.workspace-nav,#board-section,#architecture,#workbench-metrics,#action-panel [data-page-control],#project-overview,.topbar .badge) {display:none!important}
+[data-super] :is(.workspace-nav,#board-section,#architecture,#workbench-metrics,#action-panel [data-page-control='board-section'],#action-panel [data-page-control='architecture'],#project-overview,.topbar .badge) {display:none!important}
 [data-super] .app-shell {padding-left:32px}
 .sa-nav:not([hidden]),.sa-links,.sa-tools {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .sa-nav {padding:16px 0;border-bottom:1px solid var(--line)}

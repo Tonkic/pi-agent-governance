@@ -1,0 +1,66 @@
+{
+  "schema": "llmdoc.meta/v3",
+  "baseline": {
+    "revision": "981768817317ace2b2abe0d34b2c9bb5ac82423e",
+    "verifiedAt": "2027-01-02T09:42:58Z"
+  },
+  "documents": {
+    "architecture.mdx": {
+      "validatedRevision": null
+    },
+    "collaboration/authority.mdx": {
+      "validatedRevision": null
+    },
+    "collaboration/git.mdx": {
+      "validatedRevision": null
+    },
+    "delivery/development.mdx": {
+      "validatedRevision": null
+    },
+    "delivery/publishing.mdx": {
+      "validatedRevision": null
+    },
+    "delivery/releasing.mdx": {
+      "validatedRevision": null
+    },
+    "engineering/governance.mdx": {
+      "validatedRevision": null
+    },
+    "engineering/super-agent.mdx": {
+      "validatedRevision": null
+    },
+    "engineering/workflow.mdx": {
+      "validatedRevision": null
+    },
+    "hosts/mcp.mdx": {
+      "validatedRevision": null
+    },
+    "hosts/rust-cloud.mdx": {
+      "validatedRevision": null
+    },
+    "knowledge/maintenance.mdx": {
+      "validatedRevision": null
+    },
+    "workbench/architecture-design.mdx": {
+      "validatedRevision": null
+    },
+    "workbench/behavior-workspace.mdx": {
+      "validatedRevision": null
+    },
+    "workbench/project.mdx": {
+      "validatedRevision": null
+    },
+    "workbench/ui-sources.mdx": {
+      "validatedRevision": null
+    },
+    "workbench/web-console.mdx": {
+      "validatedRevision": null
+    }
+  },
+  "convergence": {
+    "capturedAt": "2027-01-02T09:42:58Z",
+    "source": "init",
+    "documentCount": 17,
+    "totalEstimatedTokens": 10373
+  }
+}

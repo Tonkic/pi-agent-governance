@@ -142,7 +142,7 @@ fn evidence(ws: &Workspace, rel: &str) -> Result<String> {
     let limit = match rel {
         "AGENTS.md" => 60,
         "README.md" => 150,
-        _ if rel.starts_with("docs/") => 100,
+        _ if rel.starts_with("docs/") || rel.starts_with("llmdoc/") => 100,
         _ => usize::MAX,
     };
     if raw.trim_end().lines().count() > limit {
@@ -313,6 +313,7 @@ pub async fn invoke(ws: &Workspace, a: &Value) -> Result<Value> {
                 if !match layer {
                     "docs" | "contract" => {
                         path.starts_with("docs/") || matches!(path, "README.md" | "AGENTS.md")
+                            || (path.starts_with("llmdoc/") && crate::store::document(path))
                     }
                     "notes" => path.starts_with("notes/"),
                     "source" => true,
@@ -401,7 +402,8 @@ pub async fn invoke(ws: &Workspace, a: &Value) -> Result<Value> {
                     } else {
                         "docs/"
                     };
-                    if !(rel.starts_with(prefix) || (prefix == "docs/" && rel == "README.md")) {
+                    if !(rel.starts_with(prefix) || (prefix == "docs/" && (rel == "README.md"
+                        || (rel.starts_with("llmdoc/") && crate::store::document(rel))))) {
                         return Err("invalid decision path");
                     }
                     let data = evidence(ws, rel)?;

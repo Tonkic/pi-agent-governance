@@ -1,19 +1,19 @@
 import { projectView, transition, type Project } from './execution';
 import { text } from './engineering';
 
-// This adapter produces calls for the current conversation. It does not own a
-// worker process or subscribe to undocumented cross-plugin events.
-export function advance(p:Project,input:any,root:string,scope?:string[]) {
-  if (!Number.isInteger(input.capacity)||input.capacity<0||input.capacity>32) throw Error('Invalid PI capacity');
+// Task is the only new delegation route. Old session receipts still drain below.
+export function advance(p:Project,input:any,root:string,scope?:string[],route:(task:any)=>string[]=()=>[]) {
+  const capacity=input.capacity??Math.min(10,p.limit);
+  if (!Number.isInteger(capacity)||capacity<0||capacity>10) throw Error('Invalid subagent capacity');
   const live=p.tasks.filter(t=>['reserved','running','unknown'].includes(t.status));
-  const slots=Math.min(input.capacity,Math.max(0,p.limit-live.length));
+  const slots=Math.min(capacity,Math.max(0,p.limit-live.length));
   const dispatches=[];
   for(const code of projectView(p).ready) {
     if(dispatches.length>=slots) break;
     const t=p.tasks.find(t=>t.code===code)!;
     if(t.writes.length || (input.requirement && !p.requirements.some(r=>r.code===input.requirement && r.id===t.requirement)))continue;
     if(p.budget!==null && (!input.estimate || projectView(p).spent+input.estimate>p.budget))break;
-    const {dispatch,attempt}=transition(p,'reserve',{task:code,provider:'pi',model:input.model,estimate:input.estimate,capacity:slots},root,scope);
+    const {dispatch,attempt}=transition(p,'reserve',{task:code,provider:'subagent',estimate:input.estimate},root,scope,route(t));
     dispatches.push({task:code,version:t.version,attempt,dispatch});
   }
   return {dispatches};

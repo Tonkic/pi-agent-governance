@@ -1,37 +1,20 @@
 <!-- Generated from docs/ by scripts/build-docs.cjs. Do not edit. -->
-# 更新项目文档
+# 项目记忆如何接续
 
-每轮在原 AI 宿主会话（Antigravity、PI-Desktop、Codex、Claude Code 等）判断实际代码或契约变化是否影响文档，与代码修改同轮完成；插件浏览器工作台只负责阅读。
+知识属于仓库，不属于执行者。按 TokenRollAI/llmdoc V3 的组织方式维护 `llmdoc/`：跨主题架构放根级 `architecture.mdx`；其余按照职责建一层主题目录。`docs/README.md` 保留旧入口，`docs/behavior-bindings.json` 只绑定行为证据。没有第二套手写 Markdown，没有主题索引文件。
 
-## 写入范围
+## 先定位，再阅读
 
-- `docs/`：当前功能、用法、架构与约束的唯一依据，按人类阅读意图归入 `start/`（快速开始）、`guides/`（协作流程）、`reference/`（架构与接口参考）、`ops/`（构建与发布）或业务域子目录；不平铺堆砌文件，也不从旧 Notes 推断现状。
-- `notes/`：只在需要追溯时于 `notes/changes.md` 简记变化、结果或踩坑（通常 1–4 行）；不是日常必读，不重复 Docs、聊天或测试日志。
-- 根 `README.md`、`AGENTS.md`：只保留必要入口、索引与核心约束，具体细则归口到对应 `docs/*.md`。
+- 已知代码路径时，调用 `governance`：`{"action":"engineering","operation":"knowledge","input":{"files":["plugin/execution.ts"]}}`。只读，不初始化工程。自动任务书对 inputs 和 writes 使用同一路由。以仓库相对路径为准，目录级变更需要列出有代表性的具体文件。
+- 内核仅使用 `code.paths` 和 `relations.requires` 的列表，返回去重后的文档路径，前置在先。`related` 只供补读。只将必要路径交给模型；没有匹配时查看 README 与相关源文件，不猜模块。MDX 不会作为代码执行。
+- 元数据采用两空格缩进，列表每行一项，置于文件开头的 8 KiB 内。优先使用精确路径，通配符使用 Node 的 `path.matchesGlob`；不支持该 API 的环境仅精确匹配。内置路由不替代完整 YAML 或上游 CLI。资料过多时以 CLI 定位，不把整个仓库交给模型。
+- 已有可信的 llmdoc CLI 时可用 `llmdoc tree`、`llmdoc search 子代理`、`llmdoc context --files plugin/execution.ts`、`llmdoc show engineering/super-agent.mdx`。运行插件不要求安装 CLI。
 
-先读 `AGENTS.md`、`STATE.json` 和相关源码，按已实现的真实状态更新，不把未落地的提议写成现状。旧说明迁移时核对内部链接与标题锚点；历史归档原文保留不改。
+## 什么时候写
 
-纯文档整理默认不修改功能代码、版本、看板或架构，也不自动提交、合并、推送或安装；随功能开发同步更新时，纳入同一次受管 Git 提交审查。
+主会话核对代码与测试后，只在可复用规则改变时修改原主题。交接应回答：关键决定是什么、为何这样做、什么条件下会失效、去哪里看权威实现与测试。避免另建任务日志，不复制聊天、密钥、模型推理或一次性测试输出。历史踩坑仅在 `notes/changes.md` 记 1–4 行。
 
-## 每轮按影响判断
-
-- **新增或修改功能、接口、架构、工作流**：最小更新对应 `docs/*.md` 的受影响段落；重要取舍补一句理由，不另建重复文件。
-- **局部小改或修 Bug**：只更新受影响的一句说明、参数或命令示例；行为未变则不重写 Docs。
-- **排查踩坑**：对后续维护有警示价值才在 `notes/changes.md` 记 1–4 行；纯问答或无实质变化不写任何文件。
-- 每轮结束向用户简述更新了哪篇文档，或说明为何无需更新；任务 `close` 时在 `knowledge` 字段留存该结论。
-
-## 渐进式披露与行数预算
-
-1. [文档索引](../README.md) 按问题路由专题，人和 Agent 都不必顺序通读。
-2. 专题开头直接给结论与常用操作，后面放具名的参数、规则与限制小节。
-3. 严格控制篇幅：`AGENTS.md` ≤60 行、根 `README.md` ≤150 行、`docs/` 普通专题 ≤100 行。超长时按独立子问题拆分并互链，不堆空话或模板。
-
-## 自动生成与检查
-
-修改 `docs/`、`README.md` 或 `AGENTS.md` 后运行：
-
-```powershell
-npm run check -- --scope docs
-```
-
-构建脚本自动将 `docs/` 同步生成到 `plugin/README.md` 与 `plugin/docs/`（禁止手改 `plugin/docs/`），并自动校验全仓相对链接、标题锚点和百行上限。上下文边界见 [原会话执行](../reference/project.md#可选项目agent操作)，开发闭环见 [文档开发](doc-driven.md)。
+1. 每篇 ≤100 行。`description` 用可检索的业务词；`kind` 为 architecture、guide 或 reference。`code.paths` 指向变更时应复核本文的文件，不能仅按目录批量挂接。
+2. 必须先读的文档写 `requires`，可选参考写 `related`，值为相对 `llmdoc/` 的完整文档 ID。避免循环。正文链接则相对当前文件。
+3. 新增或移动主题时同步 `scripts/docs-map.cjs` 的包内路径。`npm run check -- --scope docs` 验证链接、行数及派生 Markdown；禁止手改 `plugin/docs/`。检查上游 `llmdoc validate` 和代表性 `context` 查询。
+4. `meta.json` 是 CLI 生成的版本台账，不手造提交号，不把未验证文档写成已验证。代码与文档受管提交后，仅对核实过的文档刷新指纹，台账仍须审查提交；不得让 CLI 绕过仓库 Git 规则。

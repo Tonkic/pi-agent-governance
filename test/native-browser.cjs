@@ -36,7 +36,7 @@ async function run(){
     await p.fill('#search','README.md');await click('[data-path="README.md"]');await wait('#contents article h1');
     assert.equal(await p.locator('article a,article img,article script,article iframe').count(),0);
     await click('[data-do=font][data-id="1"]');assert.equal(await p.locator('article').evaluate(e=>getComputedStyle(e).fontSize),'18px');
-    await click('[data-do=focus]');await wait('dialog.focus');await click('article [data-path="docs/ops/rust-cloud.md"]');await wait('#contents article h1');
+    await click('[data-do=focus]');await wait('dialog.focus');await click('article [data-path="llmdoc/hosts/rust-cloud.mdx"]');await wait('#contents article h1');
     assert.match(await p.textContent('#contents article h1'),/Rust/);await p.keyboard.press('Escape');
     await p.setViewportSize({width:390,height:844});await click('[data-do=theme]');await click('#board');await wait('.card');
     assert.equal(await p.getAttribute('body','data-theme'),'dark');assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));

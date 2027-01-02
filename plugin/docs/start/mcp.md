@@ -5,7 +5,7 @@ Antigravity、PI-Desktop、Codex、Claude Code 与 Pi 共用 [同一个只读浏
 
 ## 对话委托
 
-Node MCP 提供 `super-agent` 提示词及 `governance://skills/super-agent/` 下的 SKILL.md、roles.md、protocol.md。使用 `governance` 的 `engineering` 动作，无需另启调度服务。PI 可按需调用已安装的 SessionTask；其他客户端由主会话执行。见 [使用与恢复](../reference/super-agent.md)。
+Node MCP 提供 `super-agent` 提示词及 `governance://skills/super-agent/` 下的 SKILL.md、roles.md、protocol.md。使用 `governance` 的 `engineering` 动作，无需另启调度服务。只读委派使用宿主 Task；无此工具时主会话执行。见 [使用与恢复](../reference/super-agent.md)。
 
 ## 安装和启动
 

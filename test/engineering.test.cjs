@@ -47,21 +47,23 @@ test('web: fan-in, direct unlock, failed test, scoped retries, delivery and down
   assert.equal(result.tasks[3].status,'accepted');assert.equal(result.tasks[4].status,'pending');assert.equal(result.deliveries.length,1);
   assert.equal(result.tasks[1].id,p.tasks[1].id);assert.equal(result.requirements[0].status,'active');
 });
-test('reserved, bound and lost PI attempts survive reopening; events match once',async t=>{
+test('temporary delegations survive reopening and reject mismatched receipts',async t=>{
   const {run,reserve,report}=await fixture(t); const p=await run('plan',cli);
-  const id=await reserve('T001','pi');assert.equal((await run()).recovery[0].attempt,id.attempt);
+  await assert.rejects(reserve('T001','pi'),/temporary/);
+  const id=await reserve('T001','subagent');assert.equal((await run()).recovery[0].attempt,id.attempt);
   await assert.rejects(run('reserve',{task:'T002',provider:'pi'},p.revision),/Stale/);
   await assert.rejects(reserve('T001'),/Not ready/);
-  const receipt={...id,sessionId:'s',messageId:'m'};await run('bind',receipt);
+  const receipt={...id,delegationId:'temporary-one'};await run('bind',receipt);
+  await assert.rejects(run('report',{...receipt,files:['src/bad'],outcome:'completed'}),/read only/);
   await run('unknown',{...id,reason:'timeout'});await assert.rejects(run('retry',{task:id.task,reason:'again'}),/Reconcile/);
-  await assert.rejects(report({...receipt,messageId:'other'}),/receipt/);
+  await assert.rejects(report({...receipt,delegationId:'other'}),/receipt/);
   const first=await report(receipt), duplicate=await report(receipt);assert.equal(first.revision,duplicate.revision);assert.equal(duplicate.duplicate,true);
   await assert.rejects(run('deliver',{requirement:'R001'}),/Unaccepted/);
 });
-test('budgets, serialized writers and no PI write delegation',async t=>{
+test('budgets, serialized writers and no subagent write delegation',async t=>{
   const {run,reserve,accept}=await fixture(t);await run('plan',web);
   await accept(await reserve('T001'));await accept(await reserve('T002'));
-  await assert.rejects(reserve('T003','pi'),/read only/);await reserve('T003');
+  await assert.rejects(reserve('T003','subagent'),/read only/);await reserve('T003');
   await assert.rejects(reserve('T004'),/Not ready/);
   await run('limits',{limit:1,budget:1});assert.deepEqual((await run()).ready,[]);
 });
@@ -75,14 +77,16 @@ test('migration failure is atomic; verified legacy bytes retained; stale writer 
   await assert.rejects(g.run({action:'board_create',id:'duplicate',expectedRevision:view.revision}),/read only/);
   await g.write(file,original+' ');await assert.rejects(run(),/Legacy board changed/);
 });
-test('PI batch dispatch: budget, interruption, verified message identity, dedup and stale replay',async t=>{
-  const {run}=await fixture(t);await run('plan',cli);await run('limits',{limit:2,budget:5});
+test('Task batch budgets and upgrade of prior PI attempts without new session dispatch',async t=>{
+  const {run,data}=await fixture(t);await run('plan',cli);await run('limits',{limit:2,budget:5});
   assert.deepEqual((await run('advance',{capacity:2})).dispatches,[]);
   const batch=await run('advance',{capacity:2,estimate:3,model:'fixture'});
   assert.equal(batch.dispatches.length,1);const {task,attempt,dispatch}=batch.dispatches[0];
-  assert.equal(dispatch.idempotencyKey,attempt);assert.equal(dispatch.notifyOnCompletion,true);
-  assert.match(dispatch.task,/只读/);assert.equal(dispatch.model,'fixture');
+  assert.deepEqual(dispatch.scope,{write:[]});assert.equal(dispatch.agent,'explorer');
+  assert.match(dispatch.task,/只读/);assert.equal(dispatch.model,undefined);assert.equal(dispatch.action,undefined);
   assert.deepEqual((await run('advance',{capacity:2,estimate:3})).dispatches,[]);
+  const file=path.join(data,'project.json'),prior=JSON.parse(await fs.readFile(file,'utf8'));
+  prior.attempts[0].provider='pi';await fs.writeFile(file,JSON.stringify(prior));await run();
   const worker={sessionId:'session',messageId:'delivery',turnId:'turn',status:'interrupted'};
   await run('bind',{task,attempt,...worker});
   const message={kind:'task',targetSessionId:'session',id:'delivery',turnId:'turn',status:'interrupted'};
@@ -136,4 +140,23 @@ test('Git delivery binds clean verified coordinator and current attempt ancestry
   await g.run({action:'git_verify',id,expectedHead:head,passed:true,accepted:[true],evidence:'file checked',diffReview:'only src'});
   await assert.rejects(run('deliver',{...delivery,commit:'f'.repeat(40)}),/verified/);
   assert.equal((await run('deliver',delivery)).deliveries[0].commit,head);
+});
+test('llmdoc routes prerequisites without unrelated text; compact handoff bounds context',async t=>{
+  const {run,g}=await fixture(t);
+  const head='---\ndescription: test\nkind: guide\n';
+  await g.write('llmdoc/core/model.mdx',head+'---\n# root');
+  await g.write('llmdoc/core/order.mdx',head+'relations:\n  requires:\n    - core/model.mdx\ncode:\n  paths:\n    - ui/*.ts\n---\n# Never inline this');
+  const files=['ui/order.ts'], docs=['llmdoc/core/model.mdx','llmdoc/core/order.mdx'];
+  assert.deepEqual((await run('knowledge',{files})).documents,docs);await run();
+  const first={...web.tasks[0],inputs:files};
+  await run('plan',{...web,tasks:[first,{...web.tasks[1],deps:['a']}]});
+  const compact=await run('advance',{compact:true});assert.equal(compact.legacy,undefined);assert.equal(compact.attempts,undefined);
+  const {dispatch,attempt,task}=compact.dispatches[0];assert.match(dispatch.task,/order\.mdx/);assert.doesNotMatch(dispatch.task,/Never inline/);
+  const key={task,attempt,version:1,delegationId:'one'};await run('bind',key);
+  await run('report',{...key,evidence:'observed',output:'x'.repeat(600)+'not forwarded',outcome:'completed'});
+  await run('review',{...key,passed:true,review:'checked',evidence:'ok'});
+  const next=await run('advance');assert.doesNotMatch(next.dispatches[0].dispatch.task,/not forwarded/);
+  await assert.rejects(run('bind',{task:'T002',attempt:next.dispatches[0].attempt,delegationId:'one'}),/Duplicate/);
+  await g.write('llmdoc/core/model.mdx',head+'relations:\n  requires: [core/order.mdx]\n---\n');
+  await assert.rejects(run('knowledge',{files}),/cyclic/);
 });

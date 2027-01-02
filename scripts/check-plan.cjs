@@ -21,7 +21,7 @@ function classify(files) {
   for (const file of files) {
     if (typeof file !== 'string' || !file || file.startsWith('/') || file.includes('\\') || file.split('/').some(p => !p || p === '.' || p === '..')) return fromScope('full', 'unknown-path');
     if (['STATE.json', '.governance/board.json'].includes(file) || /^(?:notes|changes)\/.+\.(?:md|png|html)$/.test(file)) continue;
-    if (['README.md', 'AGENTS.md', 'CONTRIBUTING.md', 'LICENSE.md', 'plugin/README.md'].includes(file) || /^(?:docs|plugin\/docs)\/.+\.md$/.test(file)) { groups.add('docs'); continue; }
+    if (['README.md', 'AGENTS.md', 'CONTRIBUTING.md', 'LICENSE.md', 'plugin/README.md'].includes(file) || /^(?:docs|plugin\/docs)\/.+\.md$/.test(file) || /^llmdoc\/(?:meta\.json|(?:[^/]+\/)?[^/]+\.mdx)$/.test(file)) { groups.add('docs'); continue; }
     const group = Object.keys(localFiles).find(key => localFiles[key].includes(file));
     if (!group) return fromScope('full', 'public-or-unknown-change');
     groups.add(group);

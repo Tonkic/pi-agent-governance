@@ -50,6 +50,10 @@ async function collectionFixture(t,count=1) {
   const run=async(operation,input={})=>s=await g.run({action,operation,input,expectedRevision:s.revision});
   await run('plan',require('../changes/active/super-agent/notification.json'));
   const {dispatches}=await run('advance',{capacity:count});
+  // Only existing v0.17 records can still receive session callbacks.
+  const file=path.join(dir,'project.json'), prior=JSON.parse(await fs.readFile(file,'utf8'));
+  for(const a of prior.attempts)a.provider='pi';
+  await fs.writeFile(file,JSON.stringify(prior));await run('snapshot');
   const messages=[];
   for(const [i,d] of dispatches.entries()) {
     const sessionId='worker'+i,messageId='m'+i,turnId='turn'+i;

@@ -1,8 +1,20 @@
+---
+description: 官方安装包与可移植 MCP 包的内容及安装路径。
+kind: guide
+relations:
+  related:
+    - delivery/releasing.mdx
+code:
+  paths:
+    - scripts/build-distributions.cjs
+    - scripts/build-manifest.ts
+    - test/distributions.test.cjs
+---
 # 产物与安装 / Distributions
 
-支持**通用 MCP＋Skills＋本地 Web 工作台包**（兼容 **Antigravity**、Codex、Claude Code、Pi）与 **PI-Desktop 官方 `.piplug` 安装包**。当前版本 **0.17.0** 的两个分发包共用 Super Agent、工程调度、治理命令契约和工作区存储模块，继续使用 TypeScript 编译产物，不包含 Rust 实验程序，也不要求用户安装 Rust；见 [交付规则](releasing.md)。
+支持**通用 MCP＋Skills＋本地 Web 工作台包**（兼容 **Antigravity**、Codex、Claude Code、Pi）与 **PI-Desktop 官方 `.piplug` 安装包**。当前版本 **0.18.0** 的两个分发包共用 Super Agent、工程调度、治理命令契约和工作区存储模块，继续使用 TypeScript 编译产物，不包含 Rust 实验程序，也不要求用户安装 Rust；见 [交付规则](releasing.mdx)。
 
-插件与通用包均内置本地只读浏览器服务和界面，日常使用无需克隆本源码仓库。GitHub 协作绑定与推送日志仅保存在忽略的 `.remote-local/`，不进入任何分发包；见 [权威协作](../guides/collaboration.md)。
+插件与通用包均内置本地只读浏览器服务和界面，日常使用无需克隆本源码仓库。GitHub 协作绑定与推送日志仅保存在忽略的 `.remote-local/`，不进入任何分发包；见 [权威协作](../collaboration/authority.mdx)。
 
 ## 构建目标
 
@@ -32,7 +44,7 @@ npm run build:distributions
 1. 校验 `SHA256SUMS`，解压到可信目录（需 Node.js 22+ 与 Git），在 `package/` 下运行 `npm ci --omit=dev --ignore-scripts`。
 2. 按 `mcp/clients/` 示例将 `node`、`build/mcp/server.js` 和项目绝对路径合并到宿主配置（Antigravity 合并至 `mcp_config.json`，并自动读取项目 `AGENTS.md`）。
 3. 可选将 `plugin/skills/architecture-copilot/` 复制到宿主支持的技能目录。
-4. 在原会话请求调用 `governance_ui`（`action: "open", confirmed: true`）打开只读浏览器工作台；详细配置见 [MCP与Skill](../start/mcp.md)。
+4. 在原会话请求调用 `governance_ui`（`action: "open", confirmed: true`）打开只读浏览器工作台；详细配置见 [MCP与Skill](../hosts/mcp.mdx)。
 
 ## PI-Desktop 官方包检查
 

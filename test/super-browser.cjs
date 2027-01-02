@@ -23,7 +23,25 @@ async function preview(workspace,shots){
     await page.locator('[data-node="T003"]').click();assert.match(await page.locator('.sa-inspect').innerText(),/验收标准/);await shot('dag');
     await click('board-section');await page.locator('.sa-row').first().waitFor();assert.equal(await page.locator('.sa-row').count(),count);
     await click('history');await page.locator('.sa-page input').fill('T001');await page.locator('.sa-record summary').first().waitFor();
-    for(const id of ['requirements','team','git-section','documents-section','overview'])await click(id);
+    await click('requirements');await click('team');
+    if(!shots){
+      await page.locator('.sa-page .sa-record').first().waitFor();
+      const team=await page.locator('.sa-page').innerText();
+      assert.match(team,/active-probe/);assert.doesNotMatch(team,/finished-probe/);
+      await click('history');await page.locator('.sa-page input').fill('finished-probe');
+      await page.locator('.sa-record summary').first().waitFor();
+    }
+    await click('git-section');await click('documents-section');
+    if(!shots){
+      await page.locator('[data-document="llmdoc/engineering/check.mdx"]').click();
+      await page.locator('#documents-body').getByText('交接测试',{exact:true}).first().waitFor();
+      assert.doesNotMatch(await page.locator('#documents-body').innerText(),/kind: guide/);
+      assert.equal(await page.locator('#documents-body script').count(),0);
+      await page.locator('#documents-body').getByText('必读规则',{exact:true}).click();
+      await page.locator('#documents-body').getByText('前置规则',{exact:true}).first().waitFor();
+      assert.equal(await page.locator('[data-document="llmdoc/meta.json"]').count(),0);
+    }
+    await click('overview');
     await page.setViewportSize({width:380,height:820});await shot('mobile');
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assert.deepEqual(errors,[]);
     console.log('PASS live Super Agent browser: layers, cross-links, DAG, board, history, navigation, mobile',count);
@@ -36,7 +54,15 @@ async function test(){
     await g.run({action:'init'});const call=(operation,input,expectedRevision)=>g.run({action:'engineering',operation,input,expectedRevision});
     let s=await call('snapshot');s=await call('plan',require('../changes/active/super-agent/notification.json'),s.revision);
     s=await call('architecture',{nodes:[['order',0,'order',['records']],['notify',0,'notify',['records']],['records',1,'notify',['out']],['out',2,'notify',[]]].map(([id,layer,group,deps])=>({id,layer,group,deps,kind:'target',title:id,description:id}))},s.revision);
-    await call('reserve',{task:'T001',provider:'local'},s.revision);await preview(root);
+    await g.write('llmdoc/engineering/check.mdx','---\ndescription: 路由\nkind: guide\n---\n# 交接测试\n\n[必读规则](../base.mdx)\n\n<script>throw Error(1)</script>');
+    await g.write('llmdoc/base.mdx','# 前置规则');await g.write('llmdoc/meta.json','{}');
+    s=await call('advance',{},s.revision);
+    for(const {task,attempt,version} of s.dispatches){
+      const id={task,attempt,version,delegationId:task==='T001'?'finished-probe':'active-probe'};
+      s=await call('bind',id,s.revision);
+      if(task==='T001')s=await call('report',{...id,outcome:'completed',output:'done',evidence:'check'},s.revision);
+    }
+    await preview(root);
   } finally {for(const dir of [data,root])await fs.rm(dir,{recursive:true,force:true})}
 }
 if(require.main===module)(process.argv[2]==='preview'?preview(process.cwd(),process.env.PI_SCRATCH_DIR):test()).catch(e=>{console.error(e);process.exitCode=1});

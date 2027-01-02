@@ -5,6 +5,7 @@ import { WorkspaceStore } from './workspace-store';
 import { empty, projectView, transition, type Project } from './execution';
 import type { Governance } from './core';
 import { advance, receive } from './session-adapter';
+import { knowledge } from './knowledge';
 
 const hash=(s:string)=>createHash('sha256').update(s).digest('hex');
 const local=()=>new WorkspaceStore(homedir());
@@ -33,13 +34,19 @@ export async function portfolio(g:Governance, checkSources=false) {
   }
   return {...projectView(p),revision:revision(raw),sourcesChecked:checkSources,stale};
 }
+function brief(p:Project) {
+  const {ready,recovery,tasks}=projectView(p);
+  return {ready,recovery,requirements:p.requirements.map(({code,title,status})=>({code,title,status})),
+    tasks:tasks.filter(t=>!['accepted','cancelled'].includes(t.status)).map(t=>({code:t.code,version:t.version,status:t.status,current:t.current,reason:t.reason}))};
+}
 type Collection = {valid:()=>boolean; reason:string; receipts:any[]; unavailable:string[]};
 export async function runEngineering(g:Governance, command:any, collection?:Collection) {
   const op=command.operation, input=command.input??{};
+  if(op==='knowledge') return {documents:(await knowledge(g.root))(input.files)};
   if(op==='collect' && !collection) throw Error('collect needs an authenticated PI tool invocation');
   const execute=async()=>{
     const {p,raw,board,dir,file,store,revision}=await read(g);
-    if(op==='snapshot') return {...projectView(p),initialized:raw!==null,revision:revision(raw)};
+    if(op==='snapshot') return {...(input.compact===true?brief(p):projectView(p)),initialized:raw!==null,revision:revision(raw)};
     if(command.expectedRevision!==revision(raw)) throw Error('Stale engineering revision');
     if(raw===null && op!=='plan') throw Error('Start with a plan');
     const state=g.expected===undefined?null:await g.state();
@@ -65,6 +72,8 @@ export async function runEngineering(g:Governance, command:any, collection?:Coll
       if(typeof input.evidence!=='string'||!input.evidence.trim())throw Error('Final verification evidence required');
       input.evidence+=' · '+entry.verification.evidence;
     }
+    const lookup=['advance','reserve'].includes(op)?await knowledge(g.root):null;
+    const route=(task:any)=>lookup && task?lookup([...(task.inputs??[]),...task.writes].slice(0,200)):[];
     let receipt;
     if(collection) {
       const collected=[], unavailable=[...collection.unavailable];
@@ -80,16 +89,16 @@ export async function runEngineering(g:Governance, command:any, collection?:Coll
         } catch { unavailable.push(a.id); }
       }
       receipt={collected,unavailable,reason:collection.reason};
-    } else if(op==='advance') receipt=advance(p,input,g.root,scope);
+    } else if(op==='advance') receipt=advance(p,input,g.root,scope,route);
     else if(op==='receive') receipt=receive(p,input,g.root);
-    else receipt=transition(p,op,input,g.root,scope);
+    else receipt=transition(p,op,input,g.root,scope,route(p.tasks.find(t=>t.code===input.task||t.id===input.task)));
     if(op==='architecture') {
       const files=[...new Set(p.nodes.filter(n=>n.kind==='actual').flatMap(n=>n.files))];
       const fingerprints=Object.create(null);
       for(const f of files) fingerprints[f]=hash(await g.read(f));
       p['fingerprints']=fingerprints;
     }
-    const view=projectView(p), data=JSON.stringify(p);
+    const view=input.compact===true?brief(p):projectView(p), data=JSON.stringify(p);
     if(Buffer.byteLength(data)>1024*1024) throw Error('Engineering record exceeds 1 MiB; preserve original');
     if(raw===null) for(const [name,bytes] of [['board',board],['state',g.expected]]) {
       if(bytes==null) continue;

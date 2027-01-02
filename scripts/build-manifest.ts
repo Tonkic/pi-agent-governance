@@ -5,12 +5,12 @@ const tool = require('../plugin/tool');
 const { workbenchTool } = require('../plugin/workbench-tool');
 const en = {
   name: 'Agent Governance',
-  description: 'Read-only browser workbench for project boards, architecture, Git and Docs; operate through the original AI client with local MCP and portable Skills.',
+  description: 'Super Agent coordinates delivery with temporary read-only subagents, llmdoc knowledge and a read-only local workbench.',
   safetyNotes: 'Uses Node fs and execFile(git) directly, outside host filesystem/exec gateways. Git actions create branches/worktrees and commits and merge only registered worker commits into their coordinator. Registry/worktrees live under the Git common directory, which may be outside the opened linked worktree. No push, fetch, reset, stash or automatic main merge. Git hooks, signing, fsmonitor and diff helpers are disabled for plugin commands; trusted Git configuration/attributes are still required (filters or merge drivers may execute). Other tools are not intercepted. Evidence and owner labels are caller-attested. No protection against malicious concurrent writers; inspect stale locks and interrupted operations before recovery.'
 };
 const zh = {
   name: 'Agent 项目治理',
-  description: '只读浏览器工作台，查看工作看板、项目架构、Git与Docs；操作留在原AI客户端，与本地MCP和可移植Skill共用核心。',
+  description: 'Super Agent 在主会话组织开发与交付，临时子代理只读核查，按需读取 llmdoc 工程知识。',
   safetyNotes: '直接使用 Node fs 和 execFile(git)，不经过宿主文件系统或命令网关。Git 操作可创建分支、工作区与提交，仅将已登记执行任务的提交合并到其协调任务。登记和工作区位于 Git 公共目录，可能在当前打开的关联工作区之外。不执行推送、拉取、reset、stash 或自动合并主分支。插件命令禁用 Git hooks、签名、fsmonitor 和 diff 辅助程序；仍须信任 Git 配置和属性，过滤器或合并驱动可能执行程序。不拦截其它工具。证据和所有者标签由调用方声明。不防御恶意并发写入；恢复前须检查遗留锁和中断操作。'
 };
 en.safetyNotes += ' Explicit browser commands/tools start an owned 127.0.0.1 service for the verified project. shell.openExternal opens only its generated private local workbench URL, never a supplied URL. desktop.control reads bounded calling-session metadata and, during collect, exact bound SessionTask receipts. No direct session creation, prompt sending or cancellation. Missing/foreign context rejects without fallback. Browser API rejects Agent/model/session operations and arbitrary Git writes. Pages use expiring leases; workspace switch, unload and explicit close revoke owned services. No automatic installation or MCP-token access.';
@@ -21,8 +21,8 @@ en.safetyNotes += ' Board stages are todo/doing/done with no separate acceptance
 zh.safetyNotes += ' 看板只有待办/进行中/已完成，没有独立验收任务；会话结束或移动卡片不证明测试通过。通过agent.prompt.inject提供按需架构Skill；设计草案和确认基线独立于源码架构，确认由调用方声明，不是身份认证或实现授权。Agent工具权限仍由宿主管理。';
 en.safetyNotes += ' ui.panel and ui.view expose only the same lightweight launcher: project connection status and an explicit Open browser button. No embedded workbench, automatic browser opening, model controls or project edits. Its bridge accepts only status and confirmed open with a current project revision.';
 zh.safetyNotes += ' ui.panel和ui.view仅提供同一轻量入口：项目连接状态与显式打开浏览器按钮，不内嵌工作台、不自动打开浏览器、不提供模型控制或项目编辑。入口桥接仅接受状态及绑定当前项目版本的确认打开。';
-en.safetyNotes += ' Super Agent saves local engineering records and v1 backups under ~/.pi-agent-governance. SessionTask calls are mediated by the current conversation, not a background service.';
-zh.safetyNotes += ' Super Agent 在用户主目录 .pi-agent-governance 保存工程记录与 v1 备份。主会话按 Skill 调用 SessionTask，不是常驻服务。';
+en.safetyNotes += ' Local records and backups live under ~/.pi-agent-governance. Only existing legacy sessions can return results. New delegations use the host Task tool; no session plugin is required.';
+zh.safetyNotes += ' 本机工程记录与备份保存在主目录 .pi-agent-governance。旧版会话仅接收遗留回执；新委派使用宿主 Task，无需安装会话编排插件。';
 const manifest = {
   schemaVersion: 1, id: 'io.github.tonkic.agent-governance', ...en, version: require('../../package.json').version,
   i18n: { en, 'zh-CN': zh }, main: 'main.js',

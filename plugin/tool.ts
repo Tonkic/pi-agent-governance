@@ -21,7 +21,7 @@ module.exports = {
         type: 'string',
         enum: Object.keys(targets)
       },
-      operation: { type: 'string', description: 'Super Agent engineering: snapshot, plan, architecture, limits, advance, collect (PI only: event-driven receipt collection, input.requirement and timeoutMs 0..45000), receive, reserve, bind, report, review, retry, block, cancel, replan, unknown, reconcile, deliver. Read super-agent/protocol.md first.' },
+      operation: { type: 'string', description: 'Super Agent: snapshot (input.compact=true), knowledge (input.files), plan, architecture, limits, advance (temporary read-only Task), reserve (local), bind (delegationId), report, review, retry, block, cancel, replan, unknown, reconcile, deliver. Legacy receipts only: collect, receive. Read super-agent/protocol.md.' },
       input: { type: 'object', description: 'Engineering data, not authority. All mutations require latest expectedRevision.' },
       expectedRevision: {
         type: 'string',

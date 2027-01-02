@@ -47,7 +47,7 @@ test('package, lock, documentation and generated plugin identify the same releas
   assert.deepEqual(lock.packages[''].dependencies, pkg.dependencies);
   assert.equal(pkg.devDependencies?.ssh2, undefined);
   for (const removed of ['plugin/remote-ssh.ts', 'plugin/SSH-LICENSES.md', 'docs/remote.md', 'plugin/docs/remote.md', 'docs/mcp.md', 'plugin/docs/mcp.md', 'scripts/build-ssh.cjs']) assert.equal(fs.existsSync(path.join(root, removed)), false);
-  for (const doc of ['README.md', 'docs/ops/releasing.md', 'docs/ops/publishing.md'])
+  for (const doc of ['README.md', 'llmdoc/delivery/releasing.mdx', 'llmdoc/delivery/publishing.mdx'])
     assert.ok(fs.readFileSync(path.join(root, doc), 'utf8').includes(`**${pkg.version}**`), doc);
 });
 test('compiled CLI runs from the repository without adjacent JS dependencies', () => {
@@ -64,12 +64,12 @@ test('compiled CLI runs from the repository without adjacent JS dependencies', (
   );
 });
 test('reader documentation links resolve to real repository files', () => {
-  const { docFiles } = require('../scripts/build-docs.cjs');
+  const { docFiles, sourceFile } = require('../scripts/build-docs.cjs');
   for (const file of [
     'README.md',
     'AGENTS.md',
     'notes/README.md',
-    ...docFiles.map((f) => `docs/${f}`),
+    ...docFiles.map(sourceFile),
     'plugin/README.md',
     ...docFiles.map((f) => `plugin/docs/${f}`)
   ]) {
@@ -93,15 +93,17 @@ test('reader documentation links resolve to real repository files', () => {
   }
 });
 test('package documentation is generated from canonical concise docs and includes the license', () => {
-  const { docFiles, render, marker } = require('../scripts/build-docs.cjs');
+  const { docFiles, sourceFile, body, render, marker } = require('../scripts/build-docs.cjs');
   for (const file of docFiles) {
-    const text = fs.readFileSync(path.join(root, 'docs', file), 'utf8');
+    const raw = fs.readFileSync(path.join(root,sourceFile(file)), 'utf8');
+    assert.ok(raw.trimEnd().split('\n').length<=100,sourceFile(file));
+    const text = body(file,raw);
     assert.ok(text.trimEnd().split('\n').length <= 100, `Split a growing topic: ${file}`);
     assert.equal(fs.readFileSync(path.join(root, 'plugin/docs', file), 'utf8'), render(text));
   }
   assert.equal(
     fs.readFileSync(path.join(root, 'plugin/README.md'), 'utf8'),
-    render(fs.readFileSync(path.join(root, 'docs/README.md'), 'utf8'), true)
+    render(body('README.md',fs.readFileSync(path.join(root, 'docs/README.md'), 'utf8')), true)
   );
   assert.match(
     fs.readFileSync(path.join(root, 'plugin/docs/ops/ui-sources.md'), 'utf8'),
@@ -122,12 +124,13 @@ test('documentation generation preflights user files and linked outputs before w
   t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
   fs.mkdirSync(path.join(temp, 'plugin'));
   fs.cpSync(path.join(root, 'docs'), path.join(temp, 'docs'), { recursive: true });
+  fs.cpSync(path.join(root,'llmdoc'),path.join(temp,'llmdoc'),{recursive:true});
   generate(temp);
   const readme = path.join(temp, 'plugin/README.md');
   const before = fs.readFileSync(readme);
   for (const file of [
     readme,
-    ...docFiles.flatMap((f) => [path.join(temp, 'docs', f), path.join(temp, 'plugin/docs', f)])
+    ...docFiles.flatMap((f) => [path.join(temp,require('../scripts/build-docs.cjs').sourceFile(f)), path.join(temp, 'plugin/docs', f)])
   ])
     fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/\r?\n/g, '\r\n'));
   generate(temp);
@@ -159,6 +162,7 @@ test('documentation generation rejects dangling output links without creating th
   t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
   fs.mkdirSync(path.join(temp, 'plugin'));
   fs.cpSync(path.join(root, 'docs'), path.join(temp, 'docs'), { recursive: true });
+  fs.cpSync(path.join(root,'llmdoc'),path.join(temp,'llmdoc'),{recursive:true});
   const target = path.join(temp, 'unrelated');
   fs.symlinkSync(target, path.join(temp, 'plugin/docs'), 'junction');
   assert.throws(() => generate(temp), /linked/);
