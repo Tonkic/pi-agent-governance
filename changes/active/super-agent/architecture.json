@@ -1,6 +1,8 @@
 {"nodes":[
 {"id":"planning","title":"规划需求与任务","description":"将主会话整理的目标转为工程任务。","term":"工程任务是一次可验收的工作，不是架构模块。","layer":0,"group":"planning","kind":"actual","files":["plugin/engineering.ts"],"deps":["graph","records"]},
-{"id":"delivery","title":"协调执行与交付","description":"按前置验收和资源调度，区分报告和交付。","term":"尝试是一次独立的执行记录。","layer":0,"group":"delivery","kind":"actual","files":["plugin/execution.ts"],"deps":["records","verify"]},
+{"id":"delivery","title":"协调执行与交付","description":"按前置验收和资源调度，区分报告和交付。","term":"尝试是一次独立的执行记录。","layer":0,"group":"delivery","kind":"actual","files":["plugin/execution.ts"],"deps":["records","verify","receipts"]},
+{"id":"receipts","title":"回执核对","description":"按原始消息、会话和尝试绑定核实终态，不把回调视为验收。","layer":1,"group":"delivery","kind":"actual","files":["plugin/session-adapter.ts","plugin/portfolio.ts"],"deps":["turns"]},
+{"id":"turns","title":"PI 回合事件","description":"在当前工具调用内等待匹配事件并回读精确报告；超时不重派。","layer":2,"group":"delivery","kind":"actual","files":["plugin/main.ts","plugin/pi-completion.ts"],"deps":[]},
 {"id":"observe","title":"查看工程进展","description":"在本机只读工作台追踪任务、架构和证据。","layer":0,"group":"observe","kind":"actual","files":["plugin/renderer/super.ts"],"deps":["snapshot","records"]},
 {"id":"graph","title":"前置关系计算","description":"缺失检测、拓扑分层与可达闭包。","layer":1,"group":"planning","kind":"actual","files":["plugin/engineering.ts"],"deps":["sort"]},
 {"id":"records","title":"工程记录存取","description":"多个业务共享同一份工程快照与旧数据归档。","layer":1,"group":"delivery","kind":"actual","files":["plugin/portfolio.ts"],"deps":["atomic"]},

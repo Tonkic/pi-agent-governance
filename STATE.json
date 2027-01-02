@@ -41,8 +41,9 @@
     "历史秘密扫描保持启用；唯一获批测试夹具例外为 blob d2c45515b924a1f69d92ef00b771e77b7318bbfe 的两条合成令牌，真实凭据、私钥与敏感路径一律拦截。",
     "产品更新按 SemVer 判级升版（纯记录不升版）；PI-Desktop 官方 .piplug 须在 PI-Desktop 内由 PluginCheck/PluginPack 生成，禁止脚本自制；1.x 起稳定 vX.Y.0 标签由人创建触发单次 GitHub Release，不自动发 npm 或静默安装。"
   ],
-  "current": "0.15.0-alpha.3：原生 EXE、Rust/Wasm 工作台、PI 宿主适配与启动面板走 GitHub Actions，官方打包在 PI-Desktop 内完成。alpha.2 云测、本机 EXE、Chrome 和 MCP SDK 已通过；清除了 103.93 MiB 项目构建文件。当前版本验证以具体提交的 Actions 和受管 Git 证据为准。 R001：0.16.0 Super Agent 在独立协调分支开发；本地工程快照跟踪 T 任务。全量 291 项及浏览器套件通过，审查修正后相关 46 项通过。未替换原生预览或安装，宿主自动唤醒未证实。",
+  "current": "0.15.0-alpha.3：原生 EXE、Rust/Wasm 工作台、PI 宿主适配与启动面板走 GitHub Actions，官方打包在 PI-Desktop 内完成。alpha.2 云测、本机 EXE、Chrome 和 MCP SDK 已通过；清除了 103.93 MiB 项目构建文件。当前版本验证以具体提交的 Actions 和受管 Git 证据为准。 R001：0.16.0 Super Agent 在独立协调分支开发；本地工程快照跟踪 T 任务。全量 291 项及浏览器套件通过，审查修正后相关 46 项通过。未替换原生预览或安装，宿主自动唤醒未证实。 R002：0.17.0 新增 PI 当前回合 collect。298 项及 Chrome 通过；真实 SessionTask 单次等待回收、去重与解锁通过。安装后事件验收仍待用户授权和安装。",
   "next": [
+    "在安装 0.17.0 后实测 PI collect 的 event 回收；不自动安装或修改权限。",
     "核实 PI-Desktop 实际安装环境对包内 EXE 与 Wasm 的支持；不自动安装、替换或移除兼容版。"
   ],
   "blocked": [
