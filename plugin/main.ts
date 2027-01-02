@@ -5,6 +5,8 @@ const { resolve, isAbsolute } = require('node:path');
 const { BrowserWorkbench } = require('./workbench');
 const { workbenchTool, invokeWorkbench } = require('./workbench-tool');
 const tool = require('./tool');
+const completion = new (require('./pi-completion').PiCompletion)();
+let completionHooked = false;
 const command = { id: 'governance.open', keywords: ['governance', '治理', '任务', 'browser', '浏览器'] };
 let workbench: any = null;
 let loaded = false;
@@ -63,6 +65,7 @@ async function uiAction(args, context?: any, expected?: any) {
 async function workspaceChanged() {
   // Revoke the previous capability instead of ever redirecting it to another project.
   epoch++;
+  completion.reset();
   await workbench?.close();
 }
 async function onLoad() {
@@ -79,10 +82,24 @@ async function onLoad() {
   try {
     if (pi.events?.on && pi.events?.off) {
       await pi.events.on('workspace:changed', workspaceChanged);
+      try {
+        await pi.events.on('session:turnEnded', completion.ended);
+        completionHooked = true;
+      } catch { completionHooked = false; } // Old hosts keep SessionTask.wait.
       workspaceHooked = true;
     }
     await pi.agent.registerTool({ ...tool,
-      execute: (args, context) => execute(root => new Governance(root).run(args), context ?? {}) });
+      execute: (args, context) => {
+        const owner = epoch;
+        return execute(async root => {
+          const g = new Governance(root);
+          if (args?.action !== 'engineering' || args.operation !== 'collect') return g.run(args);
+          const current = () => loaded && workspaceHooked && completionHooked && owner === epoch;
+          if (!current() || !(await bounded(pi.desktop.listOperations()) as any[]).some(op => op.id === 'session/collaboration/result'))
+            throw Error('PI event collection unavailable; use one exact SessionTask.wait');
+          return completion.collect(g, args, context, pi.desktop, current, () => workspaceRoot(context));
+        }, context ?? {});
+      } });
     await pi.agent.registerTool({ ...workbenchTool,
       execute: (args, context) => uiAction(args, context ?? {}) });
     await pi.commands.register({ ...command,
@@ -101,6 +118,7 @@ async function onLoad() {
 async function onUnload() {
   loaded = false;
   epoch++;
+  completion.reset();
   const owned = workbench;
   workbench = null;
   const disposal = owned?.dispose();
@@ -108,6 +126,8 @@ async function onUnload() {
     const cleanup = [() => pi.agent.unregisterTool(tool.name), () => pi.agent.unregisterTool(workbenchTool.name), () => pi.commands.unregister(command.id)];
     if (workspaceHooked) cleanup.push(async () => { await pi.events.off('workspace:changed', workspaceChanged); });
     workspaceHooked = false;
+    if (completionHooked) cleanup.push(async () => { await pi.events.off('session:turnEnded', completion.ended); });
+    completionHooked = false;
     const settled = await Promise.allSettled(cleanup.map(fn => Promise.resolve().then(fn)));
     const failed = settled.find(row => row.status === 'rejected') as PromiseRejectedResult;
     if (failed) throw failed.reason;

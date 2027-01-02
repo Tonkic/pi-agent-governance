@@ -18,6 +18,7 @@ consoleFiles.push('plugin/runtime/renderer/super.js');
 const piFiles = [
   'renderer/super.ts', 'runtime/renderer/super.js',
   'manifest.json', 'main.js', 'main.ts', 'runtime/main.js',
+  'pi-completion.ts', 'runtime/pi-completion.js',
   'entry-bridge.ts', 'runtime/entry-bridge.js', 'entry/index.html', 'entry/entry.js', 'entry/entry.css',
   ...[...sharedModules, 'operations'].flatMap(f => [`${f}.ts`, `runtime/${f}.js`]),
   'runtime/web/bridge.js', 'runtime/web/console.css',

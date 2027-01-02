@@ -61,4 +61,13 @@ T010 同时依赖 T006、T007；T008、T009 仅依赖 T006。T008 和 T009 拓�
 
 `advance` 在锁内提交整批只读预留，输出携带尝试幂等键的 SessionTask 参数；`bind` 保存真实回执。技能驱动主会话调用宿主，内核本身不发模型请求。`receive` 校验目标会话、消息、回合和终态，去重后进入待验证；中断保留占位。失败原因与旧尝试均保留，局部重规划使受影响的下游验收失效。`review` 后重新计算直接就绪项。带 Git 记录的 `deliver` 还需要真实受管协调工作区、干净且已验证的完整 HEAD 和 gitTaskId。
 
-实测两个 PI 子会话返回可回读结果且已按消息验收，但完成通知曾停留在 queued。宿主不唤醒时，不存在后台 AI 持续运行的保证；后续接续按原回执对账。PI 缺少可验证 cwd 隔离，写入由主会话在受管工作区串行执行；报告、角色和验收判断由主会话提供，不是安全沙箱。
+### 0.17.0：不再只依赖通知队列
+
+PI 适配器 `pi-completion.ts` 在当前对话的 `engineering/collect` 调用内订阅已绑定工作。调用参数为最新 `expectedRevision` 和 `input:{requirement:"R001",timeoutMs:40000}`。仅 PI 使用；MCP 和浏览器不能发起宿主收取。无需新增权限。宿主侧依据为 `vastsa/PI-Desktop@b24bb2a` 的 `docs/spec/07-plugins/03-plugin-api.md`、`session-collaboration.ts` 与 `session_collaboration/mod.rs`，编排插件为 0.9.1。
+
+- 先检查原回执；若尚未结算，等待匹配 `session:turnEnded`，再读 `session/collaboration/result`。事件先于落盘或丢失时，到期只做一次兜底核对。等待窗口 0–45 秒，不在模型里循环查询；等待期间不占用项目锁。0 表示只读取一次。
+- 仅接受当前主会话、编排插件、目标会话、消息 ID、尝试以及已绑定回合一致的结果。`reports` 进入待验证，`unavailable` 保留原尝试；过期修订、切换项目、取消和卸载会中止。重复回调先对账，不重复派发。
+- 旧宿主或未加载插件时，允许显式等待且主动关闭该次回调的短工作可用单次 `SessionTask.wait`，固定一个 sessionId 与原 messageId，把返回的 `results` 和 `workers` 交给 `receive`。超时不是失败；继续独立工作，无可执行项时等待宿主事件或下次接续。长任务保留完成通知。
+- 完成通知曾停在 queued。当前回合内收取不等于能强制启动新回合；超出等待窗口、应用退出或宿主不唤醒时，不保证无人值守。PI spawn 继承主项目，未提供可验证 cwd 隔离，保留只读并行、主会话受管串行写入。不会修改宿主或读取聊天数据库。
+
+安装验收：在 PI 插件页手动导入本版 `.piplug` 并审阅权限，保留 Session Orchestrator。以两个独立只读任务和一个汇合任务做试验；检查 `collect` 返回的 `reason`（snapshot、event、deadline 或 idle）、回执绑定和验收前后就绪项。只有实际收到 event 才能证明该宿主的事件路线。

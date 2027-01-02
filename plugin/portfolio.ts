@@ -33,8 +33,10 @@ export async function portfolio(g:Governance, checkSources=false) {
   }
   return {...projectView(p),revision:revision(raw),sourcesChecked:checkSources,stale};
 }
-export async function runEngineering(g:Governance, command:any) {
+type Collection = {valid:()=>boolean; reason:string; receipts:any[]; unavailable:string[]};
+export async function runEngineering(g:Governance, command:any, collection?:Collection) {
   const op=command.operation, input=command.input??{};
+  if(op==='collect' && !collection) throw Error('collect needs an authenticated PI tool invocation');
   const execute=async()=>{
     const {p,raw,board,dir,file,store,revision}=await read(g);
     if(op==='snapshot') return {...projectView(p),initialized:raw!==null,revision:revision(raw)};
@@ -63,7 +65,24 @@ export async function runEngineering(g:Governance, command:any) {
       if(typeof input.evidence!=='string'||!input.evidence.trim())throw Error('Final verification evidence required');
       input.evidence+=' · '+entry.verification.evidence;
     }
-    const receipt=op==='advance'?advance(p,input,g.root,scope):op==='receive'?receive(p,input,g.root):transition(p,op,input,g.root,scope);
+    let receipt;
+    if(collection) {
+      const collected=[], unavailable=[...collection.unavailable];
+      for(const row of collection.receipts) {
+        const a=p.attempts.find(a=>a.sessionId===row.worker.sessionId && a.messageId===row.worker.messageId);
+        if(!a) throw Error('Unknown receipt');
+        // A bad report cannot partially update its attempt or starve its peers.
+        const draft=structuredClone(p);
+        try {
+          receive(draft,row,g.root);
+          Object.assign(p,draft);
+          collected.push(a.id);
+        } catch { unavailable.push(a.id); }
+      }
+      receipt={collected,unavailable,reason:collection.reason};
+    } else if(op==='advance') receipt=advance(p,input,g.root,scope);
+    else if(op==='receive') receipt=receive(p,input,g.root);
+    else receipt=transition(p,op,input,g.root,scope);
     if(op==='architecture') {
       const files=[...new Set(p.nodes.filter(n=>n.kind==='actual').flatMap(n=>n.files))];
       const fingerprints=Object.create(null);
@@ -80,7 +99,10 @@ export async function runEngineering(g:Governance, command:any) {
     }
     if((await optional(g,'STATE.json'))!==(g.expected??null) || (await optional(g,'.governance/board.json'))!==board || (await optional(store,file))!==raw)
       throw Error('Inputs changed during transaction');
+    if(collection && !collection.valid()) throw Error('Collection aborted');
     if(data!==raw) await store.write(file,data);
+    if(collection) return {...receipt,revision:revision(data),ready:view.ready,recovery:view.recovery,
+      reports:p.attempts.filter(a=>receipt.collected.includes(a.id)).map(({input,...a})=>({...a,code:p.tasks.find(t=>t.id===a.task)?.code}))};
     return {...view,...receipt,initialized:true,revision:revision(data)};
   };
   return op==='snapshot'?g.query(execute):g.locked(execute);

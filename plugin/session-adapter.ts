@@ -19,6 +19,13 @@ export function advance(p:Project,input:any,root:string,scope?:string[]) {
   return {dispatches};
 }
 export function receive(p:Project,input:any,root:string) {
+  if(input.action==='wait') {
+    if(!Array.isArray(input.results)||!Array.isArray(input.workers)||input.results.length!==1||input.workers.length!==1)
+      throw Error('Expected one pinned SessionTask.wait receipt');
+    const result=input.results[0];
+    if(!result?.ready && input.timedOut===true) return {pending:true};
+    input={ready:result?.ready,message:result?.message,worker:input.workers[0]};
+  }
   const {ready,worker,message}=input;
   if(ready!==true || !worker || !message || message.kind!=='task' || message.targetSessionId!==worker.sessionId ||
     message.id!==worker.messageId || message.status!==worker.status || (worker.turnId && message.turnId!==worker.turnId)) throw Error('Unsettled or inconsistent PI receipt');
