@@ -16,6 +16,8 @@ code:
 
 Antigravity、PI-Desktop、Codex、Claude Code 和 Pi 共用同一个只读浏览器工作台。你在浏览器查看项目全局状态，在原 AI 会话里开发和维护文档。
 
+打开同一 Git 仓库的主目录或关联工作树，即可在总览、需求、DAG、看板、团队与开发记录查看各工作树进度。外树编号带 `@短标识`，同号需求按来源分支区分。架构、Git 和文档仍基于当前打开的目录。详见[工程数据](../engineering/super-agent.mdx)。
+
 ## 从宿主打开
 
 - **MCP 宿主（Antigravity / Codex / Claude / Pi）**：配置 [本地 stdio 连接](../hosts/mcp.mdx) 后，在会话中请求打开工作台（调用 `governance_ui`：`{"action":"open","confirmed":true}`）。

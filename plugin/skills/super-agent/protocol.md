@@ -2,6 +2,8 @@
 
 调用 governance：`{action:"engineering",operation:"snapshot",input:{compact:true}}`。写入带最新 expectedRevision。在 `input` 内传 `compact:true` 请求简短回执；需要具体旧证据再看完整快照。过期先核对，禁止盲目重放。
 
+Git 工程快照自动汇总关联工作树。带 `@短标识` 的 R/T 是只读进度；按 `worktrees` 核对来源，在对应工作树用 `input.localOnly:true` 取本地快照后接续，不删后缀猜任务，不在主目录重建已有需求。`ready` 和 `recovery` 仅属当前目录；`viewRevision` 仅用于显示，写入用 `revision`。
+
 1. `plan` 的 input 为 `{request,title,summary,goal,analysis,scope,nonGoals,criteria,modules,tasks}`；保持原话与摘要分开。tasks 项 `{key,title,description,role,deps,writes,inputs,constraints,deliverable,criteria,modules}`。列表字段为字符串数组，deps 用同批 key 或已有 T 号。inputs 放精确仓库相对源码路径或 `llmdoc/<主题>/<文档>.mdx`。writes 是 scope 内文件或尾斜杠目录。旧看板切换先停旧写端。
 2. `advance` 输入 `{requirement:"R001",compact:true}`，只预留就绪只读任务。用返回的 dispatch 直接调用宿主 **Task**，不得传 model、resume 或改写范围。每项用 `bind {task,attempt,delegationId}` 保存 Task 返回的真实 ID。写入、命令、测试和宿主没有 Task 时，主会话用 `reserve {task}`，不委派。配置预算后提供 estimate。先做其它独立工作，不轮询；宿主要求结束回合接收时遵守其规则。
 3. 子代理回传后核对 delegationId、任务和尝试；`report {task,attempt,version,delegationId,outcome,output,evidence,artifacts}`。本地执行省略 delegationId，附 files、branch、commit。outcome 为 completed/failed/cancelled。output 首 320 字为下游摘要。`review {task,attempt,passed,evidence,review}`，失败写 reason。只要直接前置通过就继续执行；已结束不等于已验收。

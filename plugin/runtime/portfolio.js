@@ -1,10 +1,13 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.location = location;
+exports.location = void 0;
+exports.migrated = migrated;
 exports.portfolio = portfolio;
 exports.runEngineering = runEngineering;
 const node_crypto_1 = require("node:crypto");
 const promises_1 = require("node:fs/promises");
+const repository_view_1 = require("./repository-view");
+Object.defineProperty(exports, "location", { enumerable: true, get: function () { return repository_view_1.location; } });
 const node_os_1 = require("node:os");
 const workspace_store_1 = require("./workspace-store");
 const execution_1 = require("./execution");
@@ -22,12 +25,8 @@ async function optional(store, file) {
         return null;
     }
 }
-async function location(g) {
-    const path = await (0, promises_1.realpath)(g.root), info = await (0, promises_1.stat)(path, { bigint: true });
-    return `.pi-agent-governance/${hash(`${process.platform === 'win32' ? path.toLowerCase() : path}:${info.dev}:${info.ino}`)}`;
-}
 async function read(g) {
-    const dir = await location(g), file = dir + '/project.json', store = local();
+    const dir = await (0, repository_view_1.location)(g), file = dir + '/project.json', store = local();
     const raw = await optional(store, file), board = await optional(g, '.governance/board.json');
     const p = raw === null ? (0, execution_1.empty)() : JSON.parse(raw);
     if (raw !== null && (!p.legacy || hash(board ?? '') !== p.legacy.hash))
@@ -35,10 +34,12 @@ async function read(g) {
     const revision = (data) => hash(JSON.stringify([dir, g.expected, board, data]));
     return { p, raw, board, dir, file, store, revision };
 }
-// Caller holds the repository lock. A browser read never initializes local state.
+async function migrated(g) { return (await read(g)).raw !== null; }
+// Caller holds the current worktree lock. Peers are read-only atomic snapshots.
 async function portfolio(g, checkSources = false) {
     const { p, raw, revision } = await read(g);
-    if (raw === null)
+    const view = await (0, repository_view_1.repositoryView)(g, p, raw !== null, revision(raw));
+    if (!view.initialized)
         return null;
     const stale = [];
     if (checkSources)
@@ -51,11 +52,11 @@ async function portfolio(g, checkSources = false) {
                 stale.push(file);
             }
         }
-    return { ...(0, execution_1.projectView)(p), revision: revision(raw), sourcesChecked: checkSources, stale };
+    return { ...view, sourcesChecked: checkSources, stale };
 }
-function brief(p) {
-    const { ready, recovery, tasks } = (0, execution_1.projectView)(p);
-    return { ready, recovery, requirements: p.requirements.map(({ code, title, status }) => ({ code, title, status })),
+function brief(view) {
+    const { ready, recovery, tasks } = view;
+    return { ready, recovery, requirements: view.requirements.map(({ code, title, status }) => ({ code, title, status })),
         tasks: tasks.filter(t => !['accepted', 'cancelled'].includes(t.status)).map(t => ({ code: t.code, version: t.version, status: t.status, current: t.current, reason: t.reason })) };
 }
 async function runEngineering(g, command, collection) {
@@ -66,8 +67,15 @@ async function runEngineering(g, command, collection) {
         throw Error('collect needs an authenticated PI tool invocation');
     const execute = async () => {
         const { p, raw, board, dir, file, store, revision } = await read(g);
-        if (op === 'snapshot')
-            return { ...(input.compact === true ? brief(p) : (0, execution_1.projectView)(p)), initialized: raw !== null, revision: revision(raw) };
+        if (op === 'snapshot') {
+            if (input.localOnly === true)
+                return { ...(input.compact ? brief((0, execution_1.projectView)(p)) : (0, execution_1.projectView)(p)), initialized: raw !== null, revision: revision(raw) };
+            const view = await (0, repository_view_1.repositoryView)(g, p, raw !== null, revision(raw));
+            if (input.compact !== true)
+                return view;
+            const { initialized, localInitialized, worktrees, warnings, viewRevision } = view;
+            return { ...brief(view), initialized, localInitialized, worktrees, warnings, viewRevision, revision: view.revision };
+        }
         if (command.expectedRevision !== revision(raw))
             throw Error('Stale engineering revision');
         if (raw === null && op !== 'plan')
@@ -135,7 +143,7 @@ async function runEngineering(g, command, collection) {
                 fingerprints[f] = hash(await g.read(f));
             p['fingerprints'] = fingerprints;
         }
-        const view = input.compact === true ? brief(p) : (0, execution_1.projectView)(p), data = JSON.stringify(p);
+        const localView = (0, execution_1.projectView)(p), view = input.compact === true ? brief(localView) : localView, data = JSON.stringify(p);
         if (Buffer.byteLength(data) > 1024 * 1024)
             throw Error('Engineering record exceeds 1 MiB; preserve original');
         if (raw === null)

@@ -18,7 +18,7 @@ export class PiCompletion {
   async collect(g: Governance, args: any, ctx: Source, host: Host, current: () => boolean, confirmRoot: () => Promise<string>) {
     const timeout = args.input?.timeoutMs ?? 40000;
     if (!Number.isInteger(timeout) || timeout < 0 || timeout > 45000) throw Error('collect timeout must be 0–45000 ms');
-    const start: any = await g.run({action:'engineering',operation:'snapshot'});
+    const start: any = await g.run({action:'engineering',operation:'snapshot',input:{localOnly:true}});
     if (!start.initialized || start.revision !== args.expectedRevision) throw Error('Stale engineering revision');
     const req = args.input?.requirement;
     const selected = start.requirements.find(r=>r.code===req);

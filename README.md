@@ -1,6 +1,6 @@
 # Agent Forge · 智能体工坊
 
-**0.19.0** · 你提出需求，Super Agent 组织开发和验证。工作台展示进度、架构与证据。复杂工作只委派临时只读子代理；没有 Task 工具时由主会话直接完成。
+**0.20.0** · 你提出需求，Super Agent 组织开发和验证。从主项目或任一 Git 工作树打开工作台，即可查看同仓库各分支的需求、进度和交付证据，不用手动关联。执行与验收仍在来源工作树进行。
 
 原 Agent Governance 的插件 ID `io.github.tonkic.agent-governance`、工具 `governance` / `governance_ui`、Skill `super-agent` 及项目数据位置保持不变。
 

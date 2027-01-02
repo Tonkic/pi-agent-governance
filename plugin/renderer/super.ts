@@ -42,17 +42,18 @@ const superView = (() => {
       const group=el('div',side,'','sa-links');
       for(const row of rows) btn(group,row.code||row.title,()=>{filter='';jump(where,row.id)}).title=row.title;
     };
-    const related=arch?p.tasks.filter(x=>x.modules.includes(t.id)): [t];
-    links('关联需求',p.requirements.filter(r=>related.some(x=>x.requirement===r.id)||arch&&r.modules.includes(t.id)),'requirements');
+    const related=arch?p.tasks.filter(x=>!x.worktree&&x.modules.includes(t.id)): [t];
+    links('关联需求',p.requirements.filter(r=>related.some(x=>x.requirement===r.id)||arch&&!r.worktree&&r.modules.includes(t.id)),'requirements');
     links('全部上游',connected(t.id,items,arch),arch?'architecture':'dag');
     links('全部下游',connected(t.id,items,!arch),arch?'architecture':'dag');
     if(arch){
       line(side,'名词解释',t.term);line(side,'实现状态',kinds[t.kind]);links('工程任务',related,'dag');
       for(const f of t.files) line(side,f,p.stale?.includes(f)?'来源已变动':p.fingerprints?.[f]??'未核验');
     }else{
+      if(p.worktrees?.length>1)line(side,'来源分支',source(p,t));
       line(side,'状态',states[t.status]);line(side,'负责人',t.owner||t.role);line(side,'原因',t.reason||'—');
       line(side,'输入',t.inputs);line(side,'写入范围',t.writes.length?t.writes:'只读');line(side,'技术约束',t.constraints);
-      line(side,'交付物',t.deliverable);line(side,'验收标准',t.criteria);links('关联能力',p.nodes.filter(n=>t.modules.includes(n.id)),'architecture');
+      line(side,'交付物',t.deliverable);line(side,'验收标准',t.criteria);if(!t.worktree)links('关联能力',p.nodes.filter(n=>t.modules.includes(n.id)),'architecture');
       for(const a of p.attempts.filter(a=>a.task===t.id).reverse()) attempt(side,a);
     }
     btn(side,'查看开发记录',()=>{q=t.code||t.id;jump('history')});
@@ -138,6 +139,7 @@ const superView = (() => {
       for(const n of source?.nodes||[])line(d,n.title,n.files);for(const edge of source?.edges||[])line(d,edge.from+' → '+edge.to,edge.label);
     }
   }
+  function source(p:any,row:any){return p.worktrees?.find(w=>w.key===(row.worktree||'local'))?.label||'';}
   function render(){
     const p=projectSnapshot?.engineering;
     const current=location.hash.slice(1), next=Object.hasOwn(pages,current)?current:'overview';
@@ -149,8 +151,11 @@ const superView = (() => {
     for(const a of nav.querySelectorAll('a')) {if(a.hash==='#'+page)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}
     root.replaceChildren();root.hidden=['git-section','documents-section'].includes(page);
     text('page-title',pages[page]);if(root.hidden)return;
-    const tasks=p.tasks, reqs=p.requirements;
-    const taskRow=(host:HTMLElement,t:any)=>{const row=btn(host,`${t.code}  ${t.title}`,()=>{filter='';jump('dag',t.id)},'sa-row');row.dataset.state=t.status;el('small',row,`${states[t.status]} · ${t.owner||t.role} ${t.reason}`)};
+    const tasks=p.tasks, reqs=[...p.requirements].sort((a,b)=>Number(a.status==='delivered')-Number(b.status==='delivered'));
+    const shared=p.worktrees?.length>1;
+    for(const warning of p.warnings||[])el('p',root,warning,'sa-sub');
+    if(filter&&!reqs.some(r=>r.id===filter)){filter=selected='';camera=null;}
+    const taskRow=(host:HTMLElement,t:any)=>{const row=btn(host,`${t.code}  ${t.title}`,()=>{filter='';jump('dag',t.id)},'sa-row');row.dataset.state=t.status;el('small',row,`${shared?source(p,t)+' · ':''}${states[t.status]} · ${t.owner||t.role} ${t.reason}`)};
     if(page==='dag'||page==='architecture'){
       const ids=new Set(tasks.filter(t=>!filter||t.requirement===filter).map(t=>t.id));
       for(const id of ids)for(const d of tasks.find(t=>t.id===id).deps)ids.add(d);
@@ -160,6 +165,7 @@ const superView = (() => {
     if(page==='overview'||page==='requirements'){
       if(page==='overview')el('p',root,home.split(/[\\/]/).pop()+'  /  '+tasks.filter(t=>t.status==='accepted').length+' 项已验收，共 '+tasks.length+' 项','sa-sub');
       for(const r of reqs){const group=section(`${r.code}　${r.title}`), rows=tasks.filter(t=>t.requirement===r.id);
+        if(shared)line(group,'来源分支',source(p,r));
         el('p',group,r.summary);const count=rows.filter(t=>t.status==='accepted').length;
         const progress=el('progress',group) as HTMLProgressElement;progress.max=rows.length;progress.value=count;
         line(group,r.status==='delivered'?'已交付':'执行计划',`${count} / ${rows.length} 项通过验收`);
@@ -205,7 +211,7 @@ const superView = (() => {
     const original=projectSnapshot, owner=epoch;refreshing=true;
     try {const data:any=await invoke('governance.project',{checkSources});
       if(owner!==epoch||projectSnapshot!==original||data.workspace!==snapshot?.workspace)return;
-      if(checkSources||data.engineering?.revision!==original.engineering.revision){projectSnapshot=data;highlightNavigation()}
+      if(checkSources||data.engineering?.viewRevision!==original.engineering.viewRevision){projectSnapshot=data;highlightNavigation()}
     }catch(e){if(owner===epoch)notify(e.message,true)}finally{refreshing=false}
   }
   window.setInterval(()=>void update(),5000);

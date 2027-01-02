@@ -160,3 +160,62 @@ test('llmdoc routes prerequisites without unrelated text; compact handoff bounds
   await g.write('llmdoc/core/model.mdx',head+'relations:\n  requires: [core/order.mdx]\n---\n');
   await assert.rejects(run('knowledge',{files}),/cyclic/);
 });
+
+async function repositoryFixture(t) {
+  const {g:main,data}=await fixture(t);
+  const git=new(require('../build/plugin/git').GitGovernance)(main.root);
+  const cmd=(...args)=>git.git(main.root,args);
+  await cmd('init','-b','main');
+  await cmd('-c','user.name=Test','-c','user.email=test@example.invalid','commit','--allow-empty','-m','base');
+  const add=async name=>{
+    const root=path.join(main.root,name);
+    await cmd('worktree','add','-b',name,root);
+    const g=new Governance(root),dir=path.join(os.homedir(),await location(g));
+    await assert.rejects(fs.stat(dir),/ENOENT/);
+    t.after(()=>fs.rm(dir,{recursive:true,force:true}));
+    return {g,file:path.join(dir,'project.json')};
+  };
+  const call=(g,operation='snapshot',input={},expectedRevision)=>g.run({action:'engineering',operation,input,expectedRevision});
+  const start=async(g,request)=>call(g,'plan',{...web,request},(await call(g)).revision);
+  return {main,data,add,call,start,cmd};
+}
+test('repository: empty main sees same-number histories, DAG and deliveries without migrating its board',async t=>{
+  const {main,data,add,call,start}=await repositoryFixture(t);
+  await main.run({action:'init'});
+  const a=await add('feature-a'),b=await add('feature-b');
+  const [left,right]=await Promise.all([start(a.g,'left'),start(b.g,'right')]);
+  const before=await call(main);assert.equal(before.initialized,true);assert.equal(before.localInitialized,false);
+  assert.deepEqual(before.ready,[]);assert.equal(before.tasks.length,8);assert.equal(new Set(before.tasks.map(x=>x.code)).size,8);
+  assert.deepEqual(new Set(before.stages.flat()),new Set(before.tasks.map(x=>x.id)));
+  assert.ok(before.requirements.every(r=>/^R001@[a-f0-9]{8}$/.test(r.code)));
+  assert.deepEqual(before.events.map(e=>e.target),before.requirements.map(r=>r.code));
+  const [ra,rb]=await Promise.all([[a,left],[b,right]].map(([x,v])=>call(x.g,'reserve',{task:'T001'},v.revision)));
+  const after=await call(main);assert.equal(after.revision,before.revision);assert.notEqual(after.viewRevision,before.viewRevision);
+  assert.deepEqual(after.recovery,[]);assert.equal(after.attempts.length,2);
+  const own=await call(a.g);assert.deepEqual(own.recovery.map(r=>r.attempt),[ra.attempt]);assert.deepEqual(own.ready,['T002']);
+  await assert.rejects(call(a.g,'reserve',{task:own.tasks.find(x=>x.worktree&&x.status==='ready').code},own.revision),/Missing/);
+  await assert.rejects(call(a.g,'report',{task:'T001',attempt:rb.attempt},own.revision),/Stale/);
+  assert.equal((await call(a.g,'snapshot',{localOnly:true})).attempts.length,1);
+  const compact=await call(main,'snapshot',{compact:true});assert.equal(compact.attempts,undefined);assert.equal(compact.requirements.length,2);
+  const snap=await main.run({action:'project_snapshot'});assert.equal(snap.engineering.viewRevision,after.viewRevision);
+  await main.run({action:'board_create',id:'local',title:'legacy',expectedRevision:snap.revision});
+  assert.ok((await main.run({action:'project_snapshot'})).board.items.some(i=>i.id==='local'));
+  await assert.rejects(fs.stat(data),/ENOENT/);
+  const newLocal=await start(main,'main');assert.equal(newLocal.requirements.length,1);
+  assert.equal((await call(main)).requirements.length,3);
+  assert.equal(JSON.parse(await fs.readFile(a.file,'utf8')).requirements.length,1);
+});
+test('repository: independent clone, stale or corrupt peer and detached worktrees',async t=>{
+  const {main,add,call,start,cmd}=await repositoryFixture(t);
+  const a=await add('good'),b=await add('bad');await start(a.g,'good');await start(b.g,'bad');
+  await cmd('-C',a.g.root,'switch','--detach');
+  const clone=new Governance(path.join(main.root,'clone'));
+  await cmd('clone','--local',main.root,clone.root);
+  assert.equal((await call(clone)).initialized,false);
+  await b.g.write('.governance/board.json','{}');
+  for(const corrupt of [false,true]){
+    if(corrupt)await fs.writeFile(b.file,'{');
+    const s=await call(main);assert.equal(s.warnings.length,1);assert.equal(s.requirements.length,1);
+    assert.equal(s.requirements[0].title,'good');assert.match(s.worktrees[1].label,/detached/);
+  }
+});

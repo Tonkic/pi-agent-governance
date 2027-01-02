@@ -53,7 +53,7 @@ PI 工具通过可信 `sessionId` 核实本地项目；MCP 固定绑定显式 `-
 
 ## 数据位置
 
-工程记录在本机 `~/.pi-agent-governance/<工作区标识>/project.json`，旧看板切换后只作历史，不与任务双写。
+工程记录在本机 `~/.pi-agent-governance/<工作区标识>/project.json`，旧看板切换后只作历史。`repository-view.ts` 核对 Git 工作树清单与公共目录，按来源汇总需求、任务和证据。只读视图不落盘，当前树的锁、修订、调度、架构和交付验证独立。见[多工作树](super-agent.md)。
 
 | 位置 | 内容 |
 | --- | --- |

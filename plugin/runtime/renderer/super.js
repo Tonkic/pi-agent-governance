@@ -70,8 +70,8 @@ const superView = (() => {
             for (const row of rows)
                 btn(group, row.code || row.title, () => { filter = ''; jump(where, row.id); }).title = row.title;
         };
-        const related = arch ? p.tasks.filter(x => x.modules.includes(t.id)) : [t];
-        links('关联需求', p.requirements.filter(r => related.some(x => x.requirement === r.id) || arch && r.modules.includes(t.id)), 'requirements');
+        const related = arch ? p.tasks.filter(x => !x.worktree && x.modules.includes(t.id)) : [t];
+        links('关联需求', p.requirements.filter(r => related.some(x => x.requirement === r.id) || arch && !r.worktree && r.modules.includes(t.id)), 'requirements');
         links('全部上游', connected(t.id, items, arch), arch ? 'architecture' : 'dag');
         links('全部下游', connected(t.id, items, !arch), arch ? 'architecture' : 'dag');
         if (arch) {
@@ -82,6 +82,8 @@ const superView = (() => {
                 line(side, f, p.stale?.includes(f) ? '来源已变动' : p.fingerprints?.[f] ?? '未核验');
         }
         else {
+            if (p.worktrees?.length > 1)
+                line(side, '来源分支', source(p, t));
             line(side, '状态', states[t.status]);
             line(side, '负责人', t.owner || t.role);
             line(side, '原因', t.reason || '—');
@@ -90,7 +92,8 @@ const superView = (() => {
             line(side, '技术约束', t.constraints);
             line(side, '交付物', t.deliverable);
             line(side, '验收标准', t.criteria);
-            links('关联能力', p.nodes.filter(n => t.modules.includes(n.id)), 'architecture');
+            if (!t.worktree)
+                links('关联能力', p.nodes.filter(n => t.modules.includes(n.id)), 'architecture');
             for (const a of p.attempts.filter(a => a.task === t.id).reverse())
                 attempt(side, a);
         }
@@ -235,6 +238,7 @@ const superView = (() => {
                 line(d, edge.from + ' → ' + edge.to, edge.label);
         }
     }
+    function source(p, row) { return p.worktrees?.find(w => w.key === (row.worktree || 'local'))?.label || ''; }
     function render() {
         const p = projectSnapshot?.engineering;
         const current = location.hash.slice(1), next = Object.hasOwn(pages, current) ? current : 'overview';
@@ -269,8 +273,15 @@ const superView = (() => {
         text('page-title', pages[page]);
         if (root.hidden)
             return;
-        const tasks = p.tasks, reqs = p.requirements;
-        const taskRow = (host, t) => { const row = btn(host, `${t.code}  ${t.title}`, () => { filter = ''; jump('dag', t.id); }, 'sa-row'); row.dataset.state = t.status; el('small', row, `${states[t.status]} · ${t.owner || t.role} ${t.reason}`); };
+        const tasks = p.tasks, reqs = [...p.requirements].sort((a, b) => Number(a.status === 'delivered') - Number(b.status === 'delivered'));
+        const shared = p.worktrees?.length > 1;
+        for (const warning of p.warnings || [])
+            el('p', root, warning, 'sa-sub');
+        if (filter && !reqs.some(r => r.id === filter)) {
+            filter = selected = '';
+            camera = null;
+        }
+        const taskRow = (host, t) => { const row = btn(host, `${t.code}  ${t.title}`, () => { filter = ''; jump('dag', t.id); }, 'sa-row'); row.dataset.state = t.status; el('small', row, `${shared ? source(p, t) + ' · ' : ''}${states[t.status]} · ${t.owner || t.role} ${t.reason}`); };
         if (page === 'dag' || page === 'architecture') {
             const ids = new Set(tasks.filter(t => !filter || t.requirement === filter).map(t => t.id));
             for (const id of ids)
@@ -285,6 +296,8 @@ const superView = (() => {
                 el('p', root, home.split(/[\\/]/).pop() + '  /  ' + tasks.filter(t => t.status === 'accepted').length + ' 项已验收，共 ' + tasks.length + ' 项', 'sa-sub');
             for (const r of reqs) {
                 const group = section(`${r.code}　${r.title}`), rows = tasks.filter(t => t.requirement === r.id);
+                if (shared)
+                    line(group, '来源分支', source(p, r));
                 el('p', group, r.summary);
                 const count = rows.filter(t => t.status === 'accepted').length;
                 const progress = el('progress', group);
@@ -392,7 +405,7 @@ const superView = (() => {
             const data = await invoke('governance.project', { checkSources });
             if (owner !== epoch || projectSnapshot !== original || data.workspace !== snapshot?.workspace)
                 return;
-            if (checkSources || data.engineering?.revision !== original.engineering.revision) {
+            if (checkSources || data.engineering?.viewRevision !== original.engineering.viewRevision) {
                 projectSnapshot = data;
                 highlightNavigation();
             }

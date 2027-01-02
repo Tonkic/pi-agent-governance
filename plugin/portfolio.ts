@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
-import { realpath, stat } from 'node:fs/promises';
+import { stat } from 'node:fs/promises';
+import { location, repositoryView } from './repository-view';
+export { location };
 import { homedir } from 'node:os';
 import { WorkspaceStore } from './workspace-store';
 import { empty, projectView, transition, type Project } from './execution';
@@ -12,10 +14,6 @@ const local=()=>new WorkspaceStore(homedir());
 async function optional(store:WorkspaceStore,file:string) {
   try {return await store.read(file);} catch(e) {if(e.code!=='ENOENT') throw e; return null;}
 }
-export async function location(g:WorkspaceStore) {
-  const path=await realpath(g.root), info=await stat(path,{bigint:true});
-  return `.pi-agent-governance/${hash(`${process.platform==='win32'?path.toLowerCase():path}:${info.dev}:${info.ino}`)}`;
-}
 async function read(g:Governance) {
   const dir=await location(g), file=dir+'/project.json', store=local();
   const raw=await optional(store,file), board=await optional(g,'.governance/board.json');
@@ -24,19 +22,21 @@ async function read(g:Governance) {
   const revision=(data:string|null)=>hash(JSON.stringify([dir,g.expected,board,data]));
   return {p,raw,board,dir,file,store,revision};
 }
-// Caller holds the repository lock. A browser read never initializes local state.
+export async function migrated(g:Governance) { return (await read(g)).raw!==null; }
+// Caller holds the current worktree lock. Peers are read-only atomic snapshots.
 export async function portfolio(g:Governance, checkSources=false) {
   const {p,raw,revision}=await read(g);
-  if(raw===null) return null;
+  const view=await repositoryView(g,p,raw!==null,revision(raw));
+  if(!view.initialized) return null;
   const stale:string[]=[];
   if(checkSources) for(const [file,expected] of Object.entries(p['fingerprints']??{})) {
     try { if(hash(await g.read(file))!==expected) stale.push(file); } catch { stale.push(file); }
   }
-  return {...projectView(p),revision:revision(raw),sourcesChecked:checkSources,stale};
+  return {...view,sourcesChecked:checkSources,stale};
 }
-function brief(p:Project) {
-  const {ready,recovery,tasks}=projectView(p);
-  return {ready,recovery,requirements:p.requirements.map(({code,title,status})=>({code,title,status})),
+function brief(view:ReturnType<typeof projectView>) {
+  const {ready,recovery,tasks}=view;
+  return {ready,recovery,requirements:view.requirements.map(({code,title,status})=>({code,title,status})),
     tasks:tasks.filter(t=>!['accepted','cancelled'].includes(t.status)).map(t=>({code:t.code,version:t.version,status:t.status,current:t.current,reason:t.reason}))};
 }
 type Collection = {valid:()=>boolean; reason:string; receipts:any[]; unavailable:string[]};
@@ -46,7 +46,13 @@ export async function runEngineering(g:Governance, command:any, collection?:Coll
   if(op==='collect' && !collection) throw Error('collect needs an authenticated PI tool invocation');
   const execute=async()=>{
     const {p,raw,board,dir,file,store,revision}=await read(g);
-    if(op==='snapshot') return {...(input.compact===true?brief(p):projectView(p)),initialized:raw!==null,revision:revision(raw)};
+    if(op==='snapshot') {
+      if(input.localOnly===true) return {...(input.compact?brief(projectView(p)):projectView(p)),initialized:raw!==null,revision:revision(raw)};
+      const view=await repositoryView(g,p,raw!==null,revision(raw));
+      if(input.compact!==true)return view;
+      const {initialized,localInitialized,worktrees,warnings,viewRevision}=view;
+      return {...brief(view),initialized,localInitialized,worktrees,warnings,viewRevision,revision:view.revision};
+    }
     if(command.expectedRevision!==revision(raw)) throw Error('Stale engineering revision');
     if(raw===null && op!=='plan') throw Error('Start with a plan');
     const state=g.expected===undefined?null:await g.state();
@@ -98,7 +104,7 @@ export async function runEngineering(g:Governance, command:any, collection?:Coll
       for(const f of files) fingerprints[f]=hash(await g.read(f));
       p['fingerprints']=fingerprints;
     }
-    const view=input.compact===true?brief(p):projectView(p), data=JSON.stringify(p);
+    const localView=projectView(p), view=input.compact===true?brief(localView):localView, data=JSON.stringify(p);
     if(Buffer.byteLength(data)>1024*1024) throw Error('Engineering record exceeds 1 MiB; preserve original');
     if(raw===null) for(const [name,bytes] of [['board',board],['state',g.expected]]) {
       if(bytes==null) continue;

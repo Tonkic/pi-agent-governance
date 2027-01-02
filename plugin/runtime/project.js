@@ -214,11 +214,13 @@ class ProjectData {
             (await this.raw('STATE.json')) !== (this.g.expected ?? null))
             throw Error('Project data changed while reading; refresh');
         const engineering = await require('./portfolio').portfolio(this.g, checkSources);
+        if (engineering && !engineering.localInitialized && board)
+            engineering.legacy = { items: board.items };
         if (engineering)
-            board = { version: 1, items: engineering.tasks.map(t => ({
-                    id: t.code, title: t.title, description: t.description, criteria: t.criteria, blocker: t.reason,
-                    taskId: t.requirement, gitTaskId: null, stage: t.status === 'accepted' ? 'done' : t.current ? 'doing' : 'todo'
-                })) };
+            board = { version: 1, items: [...(engineering.localInitialized ? [] : board?.items ?? []), ...engineering.tasks.map(t => ({
+                        id: t.code, title: t.title, description: t.description, criteria: t.criteria, blocker: t.reason,
+                        taskId: t.requirement, gitTaskId: null, stage: t.status === 'accepted' ? 'done' : t.current ? 'doing' : 'todo'
+                    }))] };
         return {
             workspace: this.g.root,
             ...(engineering ? { engineering } : {}),
@@ -253,7 +255,7 @@ class ProjectData {
                 result = { version: 1, ...graph, updatedAt: new Date().toISOString() };
             }
             else {
-                if (await require('./portfolio').portfolio(this.g))
+                if (await require('./portfolio').migrated(this.g))
                     throw Error('Legacy board is read only after migration');
                 const b = this.board(raws[0]);
                 if (a.action === 'board_create') {
