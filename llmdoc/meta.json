@@ -1,60 +1,77 @@
 {
   "schema": "llmdoc.meta/v3",
   "baseline": {
-    "revision": "981768817317ace2b2abe0d34b2c9bb5ac82423e",
-    "verifiedAt": "2027-01-02T09:42:58Z"
+    "revision": "af26801e4e594bb6809efd4ddb1e5921203bb0ab",
+    "verifiedAt": "2027-01-02T09:51:33.503Z"
   },
   "documents": {
     "architecture.mdx": {
-      "validatedRevision": null
+      "validatedRevision": "af26801e4e594bb6809efd4ddb1e5921203bb0ab",
+      "verifiedAt": "2027-01-02T09:51:33.503Z"
     },
     "collaboration/authority.mdx": {
-      "validatedRevision": null
+      "validatedRevision": "af26801e4e594bb6809efd4ddb1e5921203bb0ab",
+      "verifiedAt": "2027-01-02T09:51:33.503Z"
     },
     "collaboration/git.mdx": {
-      "validatedRevision": null
+      "validatedRevision": "af26801e4e594bb6809efd4ddb1e5921203bb0ab",
+      "verifiedAt": "2027-01-02T09:51:33.503Z"
     },
     "delivery/development.mdx": {
-      "validatedRevision": null
+      "validatedRevision": "af26801e4e594bb6809efd4ddb1e5921203bb0ab",
+      "verifiedAt": "2027-01-02T09:51:33.503Z"
     },
     "delivery/publishing.mdx": {
-      "validatedRevision": null
+      "validatedRevision": "af26801e4e594bb6809efd4ddb1e5921203bb0ab",
+      "verifiedAt": "2027-01-02T09:51:33.503Z"
     },
     "delivery/releasing.mdx": {
-      "validatedRevision": null
+      "validatedRevision": "af26801e4e594bb6809efd4ddb1e5921203bb0ab",
+      "verifiedAt": "2027-01-02T09:51:33.503Z"
     },
     "engineering/governance.mdx": {
-      "validatedRevision": null
+      "validatedRevision": "af26801e4e594bb6809efd4ddb1e5921203bb0ab",
+      "verifiedAt": "2027-01-02T09:51:33.503Z"
     },
     "engineering/super-agent.mdx": {
-      "validatedRevision": null
+      "validatedRevision": "af26801e4e594bb6809efd4ddb1e5921203bb0ab",
+      "verifiedAt": "2027-01-02T09:51:33.503Z"
     },
     "engineering/workflow.mdx": {
-      "validatedRevision": null
+      "validatedRevision": "af26801e4e594bb6809efd4ddb1e5921203bb0ab",
+      "verifiedAt": "2027-01-02T09:51:33.503Z"
     },
     "hosts/mcp.mdx": {
-      "validatedRevision": null
+      "validatedRevision": "af26801e4e594bb6809efd4ddb1e5921203bb0ab",
+      "verifiedAt": "2027-01-02T09:51:33.503Z"
     },
     "hosts/rust-cloud.mdx": {
-      "validatedRevision": null
+      "validatedRevision": "af26801e4e594bb6809efd4ddb1e5921203bb0ab",
+      "verifiedAt": "2027-01-02T09:51:33.503Z"
     },
     "knowledge/maintenance.mdx": {
-      "validatedRevision": null
+      "validatedRevision": "af26801e4e594bb6809efd4ddb1e5921203bb0ab",
+      "verifiedAt": "2027-01-02T09:51:33.503Z"
     },
     "workbench/architecture-design.mdx": {
-      "validatedRevision": null
+      "validatedRevision": "af26801e4e594bb6809efd4ddb1e5921203bb0ab",
+      "verifiedAt": "2027-01-02T09:51:33.503Z"
     },
     "workbench/behavior-workspace.mdx": {
-      "validatedRevision": null
+      "validatedRevision": "af26801e4e594bb6809efd4ddb1e5921203bb0ab",
+      "verifiedAt": "2027-01-02T09:51:33.503Z"
     },
     "workbench/project.mdx": {
-      "validatedRevision": null
+      "validatedRevision": "af26801e4e594bb6809efd4ddb1e5921203bb0ab",
+      "verifiedAt": "2027-01-02T09:51:33.503Z"
     },
     "workbench/ui-sources.mdx": {
-      "validatedRevision": null
+      "validatedRevision": "af26801e4e594bb6809efd4ddb1e5921203bb0ab",
+      "verifiedAt": "2027-01-02T09:51:33.503Z"
     },
     "workbench/web-console.mdx": {
-      "validatedRevision": null
+      "validatedRevision": "af26801e4e594bb6809efd4ddb1e5921203bb0ab",
+      "verifiedAt": "2027-01-02T09:51:33.503Z"
     }
   },
   "convergence": {
