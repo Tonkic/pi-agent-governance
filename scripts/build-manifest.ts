@@ -23,6 +23,8 @@ en.safetyNotes += ' ui.panel and ui.view expose only the same lightweight launch
 zh.safetyNotes += ' ui.panel和ui.view仅提供同一轻量入口：项目连接状态与显式打开浏览器按钮，不内嵌工作台、不自动打开浏览器、不提供模型控制或项目编辑。入口桥接仅接受状态及绑定当前项目版本的确认打开。';
 en.safetyNotes += ' Local records and backups live under ~/.pi-agent-governance. Only existing legacy sessions can return results. New delegations use the host Task tool; no session plugin is required.';
 zh.safetyNotes += ' 本机工程记录与备份保存在主目录 .pi-agent-governance。旧版会话仅接收遗留回执；新委派使用宿主 Task，无需安装会话编排插件。';
+en.safetyNotes += ' With project approval, directMain registers a coordinator on clean primary main for local commits only; never for worker integration or push.';
+zh.safetyNotes += ' 获项目授权时，directMain 可在干净主目录登记协调任务，直接提交到本地 main；不允许合入 worker 或推送。';
 const manifest = {
   schemaVersion: 1, id: 'io.github.tonkic.agent-governance', ...en, version: require('../../package.json').version,
   i18n: { en, 'zh-CN': zh }, main: 'main.js', icon: 'renderer/forge.svg',

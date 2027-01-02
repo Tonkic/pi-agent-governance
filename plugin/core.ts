@@ -30,7 +30,7 @@ export class Governance extends WorkspaceStore {
         'Docs contain purpose and usage only. Notes and temporary findings are optional.\n' +
         'Re-read state before writing; human changes invalidate old verification. ' +
         'Never overwrite new human intent.\n' +
-        'Keep modifications in Git task branches. Use git_status to resume, git_create to allocate ' +
+        'Use isolated branches unless authorized for coordinator-only directMain on clean main. Use git_status to resume, git_create to allocate ' +
         'a worktree before assigning a writing delegate; explicitly set its working directory and ' +
         'allowed paths. Read-only delegates need no branch.\n' +
         'Review git_diff, git_commit, then test and git_verify the exact commit. Integrate verified ' +

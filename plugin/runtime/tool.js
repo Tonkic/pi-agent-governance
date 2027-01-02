@@ -99,6 +99,7 @@ module.exports = {
                 description: 'Agent/task owner label; not an authenticated identity.'
             },
             role: { type: 'string', enum: ['coordinator', 'worker'] },
+            directMain: { type: 'boolean', description: 'git_create only. With explicit project approval, register the coordinator on clean primary main without creating a branch. No workers, merges or push. Default false.' },
             parent: { type: 'string', description: 'Coordinator task id for workers.' },
             allowedPaths: {
                 type: 'array',

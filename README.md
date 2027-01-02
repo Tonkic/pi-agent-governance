@@ -1,6 +1,6 @@
 # Agent Forge · 智能体工坊
 
-**0.20.0** · 你提出需求，Super Agent 组织开发和验证。从主项目或任一 Git 工作树打开工作台，即可查看同仓库各分支的需求、进度和交付证据，不用手动关联。执行与验收仍在来源工作树进行。
+**0.21.0** · 你提出需求，Super Agent 组织开发和验证。从主项目或任一 Git 工作树打开工作台，即可查看同仓库各分支的需求、进度和交付证据，不用手动关联。执行与验收仍在来源工作树进行。
 
 原 Agent Governance 的插件 ID `io.github.tonkic.agent-governance`、工具 `governance` / `governance_ui`、Skill `super-agent` 及项目数据位置保持不变。
 
@@ -12,7 +12,7 @@
 
 ## 自举开发
 
-本仓库用 Agent Forge 管理自己的开发。在 Windows 上，`npm run dev:sync` 运行完整构建和测试，通过后才同步到 `%LOCALAPPDATA%\AgentForge\dev`。首次在 PI 的插件页选择“加载本地开发插件”，指向这个目录并审阅权限。之后无需每轮导入安装包。查看与回退：`npm run dev:status`、`npm run dev:rollback`。详见[本地热更新](llmdoc/delivery/publishing.mdx)。
+本仓库用 Agent Forge 管理自己的开发。日常任务在本地 `main` 直接开发和验收；需要隔离时仍使用独立工作树。其他项目须明确授权才启用 [主线直开发](llmdoc/collaboration/git.mdx)。在 Windows 上，`npm run dev:sync` 运行完整构建和测试，通过后才同步到 `%LOCALAPPDATA%\AgentForge\dev`。首次在 PI 的插件页选择“加载本地开发插件”，指向这个目录并审阅权限。之后无需每轮导入安装包。查看与回退：`npm run dev:status`、`npm run dev:rollback`。详见[本地热更新](llmdoc/delivery/publishing.mdx)。
 
 ## 开发和接续
 

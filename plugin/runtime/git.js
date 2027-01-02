@@ -126,6 +126,9 @@ class GitGovernance {
     async clean(cwd) {
         if (await this.git(cwd, ['status', '--porcelain=v1', '--untracked-files=all']))
             throw Error('Worktree is dirty; commit or resolve explicitly. No automatic stash/reset.');
+        await this.idle(cwd);
+    }
+    async idle(cwd) {
         if (await this.merging(cwd))
             throw Error('An unresolved merge is in progress');
         for (const name of ['CHERRY_PICK_HEAD', 'REVERT_HEAD', 'rebase-merge', 'rebase-apply']) {
@@ -152,10 +155,25 @@ class GitGovernance {
             throw e;
         }
     }
+    async mainRoot() {
+        if (path.resolve(this.common) !== path.join(this.root, '.git') ||
+            (await this.git(this.root, ['symbolic-ref', '-q', 'HEAD']).catch(() => '')).trim() !== 'refs/heads/main')
+            throw Error('Direct main requires the primary worktree on main');
+        await this.noLinks(this.root, this.common);
+    }
     async task(data, id) {
         const t = data.tasks.find((t) => t.id === id);
         if (!t || !idOK(t.id))
             throw Error('Unknown managed task');
+        if (t.directMain === true) {
+            if (t.status === 'archived')
+                throw Error('Archived main task is read-only');
+            if (t.role !== 'coordinator' || t.parent !== null || t.pendingMerge || t.worktree !== this.root ||
+                t.branch !== 'main' || !/^[0-9a-f]{40,64}$/.test(t.base))
+                throw Error('Invalid direct main task');
+            await this.mainRoot();
+            return t;
+        }
         const expected = path.join(this.store, 'workspaces', t.id);
         if (t.worktree !== expected ||
             t.branch !== `agent/${t.id}` ||
@@ -230,7 +248,8 @@ class GitGovernance {
             '--porcelain=v1',
             '--untracked-files=all'
         ]);
-        const snapshot = digest(JSON.stringify([head, hashes, staged, status, t.allowedPaths, t.criteria, t.goal]));
+        const snapshot = digest(JSON.stringify([head, hashes, staged, status, t.allowedPaths, t.criteria, t.goal,
+            ...(t.directMain ? ['main', t.id, t.base, t.worktree] : [])]));
         const workingPatch = await this.git(t.worktree, [
             'diff',
             '--no-ext-diff',
@@ -264,6 +283,10 @@ class GitGovernance {
             if (a.action === 'git_status') {
                 const tasks = [];
                 for (const entry of data.tasks) {
+                    if (entry.directMain && (entry.status === 'archived' || entry.worktree !== this.root)) {
+                        tasks.push({ ...entry, verificationValid: false });
+                        continue;
+                    }
                     try {
                         const t = await this.task(data, entry.id);
                         const report = await this.inspect(t);
@@ -304,11 +327,25 @@ class GitGovernance {
                 if (!Array.isArray(a.allowedPaths) || !a.allowedPaths.length)
                     throw Error('Explicit allowedPaths required');
                 a.allowedPaths.forEach((p) => safePath(p.endsWith('/') ? p.slice(0, -1) : p));
+                if (a.directMain !== undefined && typeof a.directMain !== 'boolean')
+                    throw Error('Invalid directMain flag');
+                if (a.directMain) {
+                    if (a.role !== 'coordinator' || a.parent !== undefined)
+                        throw Error('Direct main is coordinator-only');
+                    await this.mainRoot();
+                    for (const previous of data.tasks.filter(x => x.directMain && x.status !== 'archived')) {
+                        if (previous.status !== 'verified' || !previous.verification || previous.worktree !== this.root)
+                            throw Error('Resume the active main task before starting another');
+                        previous.status = 'archived';
+                    }
+                }
                 let baseDir = this.root;
                 if (a.role === 'worker') {
                     const parent = await this.task(data, a.parent);
                     if (parent.role !== 'coordinator')
                         throw Error('Worker needs coordinator parent');
+                    if (parent.directMain)
+                        throw Error('Direct main cannot have writing workers');
                     baseDir = parent.worktree;
                     for (const p of a.allowedPaths)
                         if (!allows(parent, p.endsWith('/') ? p + '__scope_check__' : p) ||
@@ -334,18 +371,24 @@ class GitGovernance {
                     criteria: a.criteria,
                     allowedPaths: a.allowedPaths,
                     base,
-                    branch: `agent/${a.id}`,
-                    worktree: path.join(this.store, 'workspaces', a.id),
+                    ...(a.directMain ? { directMain: true } : {}),
+                    branch: a.directMain ? 'main' : `agent/${a.id}`,
+                    worktree: a.directMain ? this.root : path.join(this.store, 'workspaces', a.id),
                     status: 'working'
                 };
-                await this.noLinks(this.store, t.worktree);
-                await fs.mkdir(path.dirname(t.worktree), { recursive: true });
-                await this.git(baseDir, ['worktree', 'add', '-b', t.branch, t.worktree, base]);
+                if (a.directMain)
+                    await this.mainRoot();
+                else {
+                    await this.noLinks(this.store, t.worktree);
+                    await fs.mkdir(path.dirname(t.worktree), { recursive: true });
+                    await this.git(baseDir, ['worktree', 'add', '-b', t.branch, t.worktree, base]);
+                }
                 data.tasks.push(t);
                 await this.save(data);
                 return {
                     ...t,
-                    instruction: 'Assign the writing agent this exact worktree and scope. Set its working directory explicitly; host Task does not automatically switch cwd.'
+                    instruction: a.directMain ? 'Work locally on main as coordinator only. No writing delegates, integration or push.' :
+                        'Assign the writing agent this exact worktree and scope. Set its working directory explicitly; host Task does not automatically switch cwd.'
                 };
             }
             const t = await this.task(data, a.id);
@@ -407,8 +450,16 @@ class GitGovernance {
                     ])];
                 if (!pending.length && !before.stagedPatch && !t.pendingMerge)
                     throw Error('No stageable changes');
+                if (t.directMain) {
+                    await this.mainRoot();
+                    await this.idle(this.root);
+                    if (await this.head(this.root) !== before.head)
+                        throw Error('HEAD changed before staging');
+                }
                 if (pending.length)
                     await this.git(t.worktree, ['add', '-A', '--', ...pending]);
+                if (t.directMain)
+                    await this.mainRoot();
                 await this.git(t.worktree, ['commit', '-m', a.message]);
                 delete t.verification;
                 t.status = 'working';
@@ -454,7 +505,7 @@ class GitGovernance {
                 return t;
             }
             if (a.action === 'git_integrate') {
-                if (t.role !== 'coordinator')
+                if (t.role !== 'coordinator' || t.directMain)
                     throw Error('Integration target must be a managed coordinator, never main');
                 const source = await this.task(data, a.source);
                 if (source.parent !== t.id || source.role !== 'worker')

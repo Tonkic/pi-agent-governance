@@ -27,7 +27,7 @@ type Fields = {
   close: { knowledge?: string };
   git_status: {};
   git_create: Head & { owner: string; goal: string; criteria: string[]; allowedPaths: string[] } &
-    ({ role: 'coordinator' } | { role: 'worker'; parent: string });
+    ({ role: 'coordinator'; directMain?: boolean; parent?: never } | { role: 'worker'; parent: string; directMain?: false });
   git_diff: { id: string };
   git_commit: { id: string; expectedDiff: string; message: string };
   git_verify: Head & Evidence;

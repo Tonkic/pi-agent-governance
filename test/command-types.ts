@@ -3,6 +3,10 @@ import type { Governance } from '../plugin/core';
 import type { Command } from '../plugin/governance-contract';
 
 export function checkCommands(core: Governance, issued: Command) {
+  const git = { id: 'direct', owner: 'lead', goal: 'test', criteria: ['checked'], allowedPaths: ['src/'], expectedHead: 'sha' };
+  void core.run({ action: 'git_create', ...git, role: 'coordinator', directMain: true });
+  // @ts-expect-error Only a coordinator can be registered on main.
+  void core.run({ action: 'git_create', ...git, role: 'worker', parent: 'lead', directMain: true });
   void core.run(issued);
   void core.run({ action: 'start' }); // Approved follow-up
   void core.run({ action: 'start', id: 'task', goal: 'Goal', criteria: ['Done'] });

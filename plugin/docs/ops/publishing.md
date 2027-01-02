@@ -1,7 +1,7 @@
 <!-- Generated from docs/ by scripts/build-docs.cjs. Do not edit. -->
 # 产物与安装 / Distributions
 
-支持**通用 MCP＋Skills＋本地 Web 工作台包**（兼容 **Antigravity**、Codex、Claude Code、Pi）与 **PI-Desktop 官方 `.piplug` 安装包**。当前版本 **0.20.0** 的两个分发包共用 Super Agent、工程调度、治理命令契约和工作区存储模块，继续使用 TypeScript 编译产物，不包含 Rust 实验程序，也不要求用户安装 Rust；见 [交付规则](releasing.md)。
+支持**通用 MCP＋Skills＋本地 Web 工作台包**（兼容 **Antigravity**、Codex、Claude Code、Pi）与 **PI-Desktop 官方 `.piplug` 安装包**。当前版本 **0.21.0** 的两个分发包共用 Super Agent、工程调度、治理命令契约和工作区存储模块，继续使用 TypeScript 编译产物，不包含 Rust 实验程序，也不要求用户安装 Rust；见 [交付规则](releasing.md)。
 
 插件与通用包均内置本地只读浏览器服务和界面，日常使用无需克隆本源码仓库。GitHub 协作绑定与推送日志仅保存在忽略的 `.remote-local/`，不进入任何分发包；见 [权威协作](../guides/collaboration.md)。
 

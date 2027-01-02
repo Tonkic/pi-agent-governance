@@ -184,3 +184,50 @@ test('binary staged content changes invalidate a reviewed snapshot even with ide
   assert.doesNotMatch(after.stagedPatch, /GIT binary patch/);
   await assert.rejects(g.run({ action: 'git_commit', id: task.id, expectedDiff: before.snapshot, message: 'stale' }), /Diff changed/);
 });
+
+test('direct main: explicit clean coordinator, scoped review, verification and task rotation', async t => {
+  const { root, g, base, create, commit, verify } = await fixture(t);
+  const options = { directMain: true, allowedPaths: ['a.txt'] };
+  const file = path.join(root, 'a.txt');
+  await fs.writeFile(file, 'user change');
+  await assert.rejects(create('direct', options), /dirty/);
+  assert.equal(await fs.readFile(file, 'utf8'), 'user change');
+  await fs.writeFile(file, 'base\n');
+  await assert.rejects(create('direct', { ...options, expectedHead: '0'.repeat(40) }), /expectedHead/);
+  await assert.rejects(create('direct', { directMain: 'yes' }), /flag/);
+  const task = await create('direct', options);
+  assert.equal(task.worktree, root); assert.equal(task.branch, 'main');
+  assert.equal((await g.git(root, ['worktree', 'list', '--porcelain'])).match(/^worktree /gm).length, 1);
+  await assert.rejects(create('other', options), /active main/);
+  const diff = () => g.run({ action: 'git_diff', id: task.id });
+  await fs.writeFile(path.join(root, 'b.txt'), 'outside');
+  await assert.rejects(diff(), /Out-of-scope/);
+  await fs.writeFile(path.join(root, 'b.txt'), 'base b\n');
+  await fs.writeFile(file, 'one'); const d = await diff();
+  await fs.writeFile(file, 'two');
+  await assert.rejects(g.run({ action:'git_commit', id:task.id, expectedDiff:d.snapshot, message:'stale' }), /Diff changed/);
+  assert.equal(await g.head(root), base);
+  const { head } = await commit(task); assert.equal(await g.head(root), head);
+  await assert.rejects(g.run({ action:'git_verify', id:task.id, expectedHead:base }), /HEAD changed/);
+  await verify(task);
+  assert.equal((await g.run({ action:'git_status' })).tasks[0].verificationValid, true);
+  await create('next', { ...options, expectedHead: head });
+  await assert.rejects(diff(), /Archived/);
+  const old = (await g.run({action:'git_status'})).tasks[0];
+  assert.equal(old.verification.head, head); assert.equal(old.verificationValid, false);
+});
+
+test('direct main refuses workers, integration, changed branch, detached and linked roots', async t => {
+  const { root, g, create } = await fixture(t);
+  await g.git(root, ['switch', '-c', 'other']);
+  await assert.rejects(create('direct', {directMain:true}), /primary/);
+  await g.git(root, ['switch', 'main']);
+  const task = await create('direct', {directMain:true});
+  await assert.rejects(create('child', {role:'worker', parent:task.id, directMain:true}), /coordinator-only/);
+  await assert.rejects(create('child', {role:'worker', parent:task.id}), /cannot have writing workers/);
+  await assert.rejects(g.run({action:'git_integrate', id:task.id}), /never main/);
+  const other = await create('isolated');
+  await assert.rejects(new GitGovernance(other.worktree).run({action:'git_diff',id:task.id}), /Invalid direct/);
+  await g.git(root, ['switch', '--detach']);
+  await assert.rejects(g.run({action:'git_diff',id:task.id}), /primary/);
+});
