@@ -22,32 +22,32 @@
       "verifiedAt": "2027-01-02T10:17:57.354Z"
     },
     "delivery/publishing.mdx": {
-      "validatedRevision": "e506d44a878320ac57c91c7c6785462d932a008a",
-      "verifiedAt": "2027-01-02T12:17:47.569Z"
+      "validatedRevision": "3666be39ec3e0f277b655647aeaf1803ebf49402",
+      "verifiedAt": "2027-01-02T12:36:00.275Z"
     },
     "delivery/releasing.mdx": {
-      "validatedRevision": "e506d44a878320ac57c91c7c6785462d932a008a",
-      "verifiedAt": "2027-01-02T12:17:47.569Z"
+      "validatedRevision": "3666be39ec3e0f277b655647aeaf1803ebf49402",
+      "verifiedAt": "2027-01-02T12:36:00.275Z"
     },
     "engineering/governance.mdx": {
       "validatedRevision": "90f016505aaecd65820d9acb726ed88e2dfecac7",
       "verifiedAt": "2027-01-02T10:17:57.354Z"
     },
     "engineering/super-agent.mdx": {
-      "validatedRevision": "e506d44a878320ac57c91c7c6785462d932a008a",
-      "verifiedAt": "2027-01-02T12:17:47.569Z"
+      "validatedRevision": "3666be39ec3e0f277b655647aeaf1803ebf49402",
+      "verifiedAt": "2027-01-02T12:36:00.275Z"
     },
     "engineering/workflow.mdx": {
       "validatedRevision": "90f016505aaecd65820d9acb726ed88e2dfecac7",
       "verifiedAt": "2027-01-02T10:17:57.354Z"
     },
     "hosts/mcp.mdx": {
-      "validatedRevision": "90f016505aaecd65820d9acb726ed88e2dfecac7",
-      "verifiedAt": "2027-01-02T10:17:57.354Z"
+      "validatedRevision": "3666be39ec3e0f277b655647aeaf1803ebf49402",
+      "verifiedAt": "2027-01-02T12:36:00.275Z"
     },
     "hosts/rust-cloud.mdx": {
-      "validatedRevision": "90f016505aaecd65820d9acb726ed88e2dfecac7",
-      "verifiedAt": "2027-01-02T10:17:57.354Z"
+      "validatedRevision": "3666be39ec3e0f277b655647aeaf1803ebf49402",
+      "verifiedAt": "2027-01-02T12:36:00.275Z"
     },
     "knowledge/maintenance.mdx": {
       "validatedRevision": "90f016505aaecd65820d9acb726ed88e2dfecac7",
@@ -70,8 +70,8 @@
       "verifiedAt": "2027-01-02T10:17:57.354Z"
     },
     "workbench/web-console.mdx": {
-      "validatedRevision": "e506d44a878320ac57c91c7c6785462d932a008a",
-      "verifiedAt": "2027-01-02T12:17:47.569Z"
+      "validatedRevision": "3666be39ec3e0f277b655647aeaf1803ebf49402",
+      "verifiedAt": "2027-01-02T12:36:00.275Z"
     }
   },
   "convergence": {
