@@ -42,9 +42,9 @@
     "历史秘密扫描保持启用；唯一获批测试夹具例外为 blob d2c45515b924a1f69d92ef00b771e77b7318bbfe 的两条合成令牌，真实凭据、私钥与敏感路径一律拦截。",
     "产品更新按 SemVer 判级升版（纯记录不升版）；PI-Desktop 官方 .piplug 须在 PI-Desktop 内由 PluginCheck/PluginPack 生成，禁止脚本自制；1.x 起稳定 vX.Y.0 标签由人创建触发单次 GitHub Release，不自动发 npm 或静默安装。"
   ],
-  "current": "0.17.0 installed: live PI snapshot/event/idle and dependency checks passed. 0.18.0 on agent/super-agent-memory: temporary read-only Task delegation and llmdoc V3 migration (17 topics/documents), real cold-start handoff, duplicate and unlock checks passed. 300 full tests and browser suites passed. Native reader boundary test and UI cargo check only; original preview and release restrictions retained.",
+  "current": "Agent Forge 0.19.0（agent/super-agent-memory，源码 90f0165）：沿用 0.18.0 临时只读 Task 与 17 篇 llmdoc V3 知识，R002 由本工作树工程内核跟踪。dev:sync 全检 303/303 和 Chrome 套件通过；开发副本与官方包 126 文件已核对，Windows 隔离监听三次更新和三次回退通过。PI 仍为手动安装的 0.17.0（此前真实回执与依赖验证通过），未切换开发来源。Rust 仅夹具单测与面板 cargo check，非 Wasm 端到端。",
   "next": [
-    "Validate installed 0.18.0 in PI after explicit user installation; do not silently replace the existing plugin.",
+    "用户在 PI 选择 %LOCALAPPDATA%\\AgentForge\\dev 并审阅权限后，验证 0.19.0 实际加载、工具、Skill、工作台和后续重载；不静默切换。",
     "核实 PI-Desktop 实际安装环境对包内 EXE 与 Wasm 的支持；不自动安装、替换或移除兼容版。"
   ],
   "blocked": [
