@@ -10,3 +10,5 @@ Git 工程快照自动汇总关联工作树。带 `@短标识` 的 R/T 是只读
 4. 失联用 `unknown {task,attempt,reason}`，重开看 recovery，核实已终止或未发出后 `reconcile {task,attempt,reason,terminal:true}`，再 `retry {task,reason}`。不能确定则保留占位。未决旧版会话仅凭原始回执收尾。`block/cancel/replan` 传 task 与 reason；replan 另传 deps（T 号）。
 5. 项目明确允许且任务无需隔离时，可在干净的主目录 `main` 用 `git_create`（`role:coordinator, directMain:true`）登记本地协调任务。先核对 `git_status`、范围和完整 HEAD；禁止该任务写入委派、合并或自动推送。其他情况用独立协调工作树。
 6. `knowledge {files}` 为只读路由；按返回路径读必要正文，核实源码，更新已有知识而非一任务一文档。`architecture {nodes}` 按业务/抽象/实现层 0/1/2 及 group、deps、kind、files 保存。Git 项目按受管规则核对分支、范围、差异、实际 HEAD 和验证；`deliver {requirement,summary,evidence,gitTaskId,commit}`。非 Git 项目可省略后两项。
+
+分层图从独立业务出发，业务依赖支撑能力，能力依赖具体接口；用 `group` 指向主责业务 ID，共享节点只建一次。按业务功能命名接口，不用算法、存储机制或文件名代替功能。`description` 写功能，`layer:2` 可附 `contract:{entry,input,output,problem}`，分别写真实入口、输入、输出、解决的业务问题，四项均为非空文本。`kind:actual` 须列出已核实的源码 `files`。只在目标工程显式保存，不把别的项目或示例图当成本地事实。

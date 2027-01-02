@@ -36,6 +36,8 @@ const superView = (() => {
     };
     let selected = '', filter = '', page = '', q = '', home = '', epoch = 0, refreshing = false;
     let camera = null;
+    const layers = ['业务层', '抽象层', '具体接口实现层'];
+    let business = '', panorama = false, flowObserver;
     const jump = (p, id = '') => { selected = id; camera = null; if (location.hash === '#' + p)
         render();
     else
@@ -61,7 +63,7 @@ const superView = (() => {
                 el('h3', side, '业务模块');
                 for (const n of items.filter(n => n.layer === 0))
                     btn(side, n.title, () => jump('architecture', n.id), 'sa-row');
-                el('small', side, '选择节点查看依赖和源码。滚轮缩放，拖动画布。');
+                el('small', side, panorama ? '选择节点查看依赖和源码。滚轮缩放，拖动画布。' : '选择节点查看支撑路径。选择接口查看输入、输出和业务问题。');
             }
             else {
                 const req = p.requirements.find(r => r.id === filter);
@@ -82,8 +84,19 @@ const superView = (() => {
             }
             return;
         }
+        if (arch)
+            el('small', side, `${layers[t.layer]} · ${kinds[t.kind]}`, 'sa-category');
         el('h3', side, (t.code ? t.code + ' · ' : '') + t.title);
-        el('p', side, t.description);
+        if (arch && t.contract) {
+            const box = el('div', side, '', 'sa-contract');
+            el('code', box, t.contract.entry);
+            line(box, '接口功能', t.description);
+            line(box, '输入', t.contract.input);
+            line(box, '输出', t.contract.output);
+            line(box, '解决的业务问题', t.contract.problem);
+        }
+        else
+            el('p', side, t.description);
         const links = (label, rows, where) => {
             if (!rows.length)
                 return;
@@ -103,16 +116,20 @@ const superView = (() => {
         const matches = (x) => x.worktree === p.reference?.key && x.modules.includes(t.id);
         const related = arch ? p.tasks.filter(matches) : [t];
         links('关联需求', p.requirements.filter(r => related.some(x => x.requirement === r.id) || arch && matches(r)), 'requirement');
-        links('全部上游', connected(t.id, items, arch), arch ? 'architecture' : 'dag');
-        links('全部下游', connected(t.id, items, !arch), arch ? 'architecture' : 'dag');
+        const up = connected(t.id, items, arch), down = connected(t.id, items, !arch);
         if (arch) {
-            line(side, '名词解释', t.term);
-            line(side, '实现状态', kinds[t.kind]);
+            links('支撑业务', up.filter(n => n.layer === 0), 'architecture');
+            links('支撑能力', [...up, ...down].filter(n => n.layer === 1), 'architecture');
+            links('具体接口', down.filter(n => n.layer === 2), 'architecture');
+            if (t.term && t.term !== t.title)
+                line(side, '名词解释', t.term);
             links('工程任务', related, 'dag');
             for (const f of t.files)
                 line(side, f, p.reference ? '参考图来源' : p.stale?.includes(f) ? '来源已变动' : p.sourcesChecked ? '已核对' : '未核对');
         }
         else {
+            links('全部上游', up, 'dag');
+            links('全部下游', down, 'dag');
             if (p.worktrees?.length > 1)
                 line(side, '来源分支', source(p, t));
             line(side, '状态', states[t.status]);
@@ -149,6 +166,124 @@ const superView = (() => {
             if (a[k]?.length)
                 line(box, label, a[k]);
     }
+    // Follow dependencies, not ownership: a business slice includes shared nodes.
+    function businessMap(p, tools) {
+        const all = p.nodes, roots = all.filter(n => n.layer === 0);
+        const slice = roots.find(n => n.id === business);
+        let nodes = all;
+        if (slice) {
+            const chain = [slice, ...connected(slice.id, all, false)];
+            if (!selected || chain.some(n => n.id === selected))
+                nodes = chain;
+        }
+        if (nodes === all)
+            business = '';
+        const picker = el('select', tools);
+        picker.setAttribute('aria-label', '业务范围');
+        picker.add(new Option('全部业务', ''));
+        for (const n of roots)
+            picker.add(new Option(n.title, n.id));
+        picker.value = business;
+        picker.onchange = () => { selected = business = picker.value; render(); };
+        btn(tools, '取消选择', () => { selected = ''; highlight(); });
+        const grid = el('div', root, '', 'sa-grid sa-map'), scroll = el('div', grid, '', 'sa-flow-scroll');
+        const header = el('div', scroll, '', 'sa-flow-head');
+        layers.forEach((title, i) => {
+            const label = el('div', header, title, 'sa-lane');
+            label.dataset.layer = String(i);
+            el('span', label, String(nodes.filter(n => n.layer === i).length));
+        });
+        const stage = el('div', scroll, '', 'sa-stage sa-flow');
+        const cards = new Map(), pathIds = new Set();
+        for (const group of nodes.filter(n => n.layer === 0)) {
+            const row = el('div', stage, '', 'sa-flow-row');
+            for (const [layer, title] of layers.entries()) {
+                const column = el('div', row, '', 'sa-flow-column');
+                column.dataset.layer = String(layer);
+                const members = nodes.filter(n => n.layer === layer && (business || n.group === group.id));
+                if (members.length)
+                    el('small', column, title, 'sa-mobile-label');
+                for (const n of members) {
+                    const card = btn(column, '', () => {
+                        selected = selected === n.id ? '' : n.id;
+                        highlight();
+                        if (selected && matchMedia('(max-width:900px)').matches)
+                            grid.querySelector('.sa-inspect').scrollIntoView({ block: 'nearest' });
+                    }, 'sa-flow-card');
+                    cards.set(n.id, card);
+                    card.dataset.node = n.id;
+                    card.dataset.layer = String(layer);
+                    card.title = n.description;
+                    el('strong', card, n.title);
+                    if (n.kind !== 'actual')
+                        el('small', card, kinds[n.kind]);
+                    if (layer === 0)
+                        el('small', card, n.description);
+                    if (n.contract)
+                        el('code', card, n.contract.entry);
+                }
+            }
+        }
+        const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
+        svg.setAttribute('aria-hidden', 'true');
+        stage.append(svg);
+        function edges() {
+            svg.replaceChildren();
+            if (matchMedia('(max-width:700px)').matches)
+                return;
+            const origin = stage.getBoundingClientRect();
+            const boxes = new Map(Array.from(cards, ([key, node]) => [key, node.getBoundingClientRect()]));
+            for (const n of nodes)
+                for (const id of n.deps) {
+                    const a = boxes.get(n.id), b = boxes.get(id);
+                    if (!a || !b)
+                        continue;
+                    const cross = n.group !== nodes.find(d => d.id === id).group, focus = pathIds.has(n.id) && pathIds.has(id);
+                    if (cross && !focus && !business)
+                        continue;
+                    const x = a.right - origin.left, y = a.top + a.height / 2 - origin.top, u = b.left - origin.left - 3, v = b.top + b.height / 2 - origin.top;
+                    const path = document.createElementNS(ns, 'path'), mid = (x + u) / 2;
+                    path.setAttribute('d', `M${x} ${y} C${mid} ${y} ${mid} ${v} ${u} ${v} m-5 -4 l5 4 -5 4`);
+                    if (cross)
+                        path.dataset.cross = 'true';
+                    if (focus)
+                        path.classList.add('sa-focus');
+                    svg.append(path);
+                }
+        }
+        function highlight() {
+            const current = nodes.find(n => n.id === selected);
+            pathIds.clear();
+            if (current)
+                for (const n of [current, ...connected(selected, all, true), ...connected(selected, all, false)])
+                    pathIds.add(n.id);
+            for (const [id, card] of cards) {
+                card.setAttribute('aria-pressed', String(selected === id));
+                card.toggleAttribute('data-linked', pathIds.has(id));
+            }
+            grid.querySelector('.sa-inspect')?.remove();
+            inspect(grid, current, p, true);
+            edges();
+        }
+        flowObserver = new ResizeObserver(edges);
+        flowObserver.observe(stage);
+        highlight();
+        const card = cards.get(selected);
+        if (card && !business)
+            scroll.scrollTop = card.getBoundingClientRect().top - scroll.getBoundingClientRect().top - scroll.clientHeight / 3;
+    }
+    function architectureEvidence(p) {
+        const d = el('details', root, '', 'sa-record');
+        el('summary', d, '当前工作树 · 源码分析与设计证据');
+        const source = projectSnapshot.architecture;
+        line(d, '分析范围', source?.source);
+        if (!p.reference)
+            line(d, '分层指纹', p.sourcesChecked ? p.stale.join('、') || '已核对，无变动' : '未核对');
+        for (const n of source?.nodes || [])
+            line(d, n.title, n.files);
+        for (const edge of source?.edges || [])
+            line(d, edge.from + ' → ' + edge.to, edge.label);
+    }
     function graph(p, tasks, arch) {
         const tools = el('div', root, '', 'sa-tools');
         if (!arch) {
@@ -167,6 +302,15 @@ const superView = (() => {
         }
         else if (p.nodes.length)
             btn(tools, '核对源码指纹', () => void update(true));
+        if (arch && p.nodes.length) {
+            const toggle = btn(tools, panorama ? '业务视图' : '全景画布', () => { panorama = !panorama; camera = null; render(); });
+            toggle.title = panorama ? '按业务阅读三层路径' : '缩放、拖动查看完整关系图';
+            if (!panorama) {
+                businessMap(p, tools);
+                architectureEvidence(p);
+                return;
+            }
+        }
         const grid = el('div', root, '', 'sa-grid'), viewport = el('div', grid, '', 'sa-canvas'), stage = el('div', viewport, '', 'sa-stage');
         const items = arch ? p.nodes : tasks;
         const pos = new Map();
@@ -185,7 +329,7 @@ const superView = (() => {
                 x += span;
             }
             width = x + 12;
-            ['业务层', '抽象层', '具体接口实现层'].forEach((title, i) => { const lane = el('div', stage, title, 'sa-lane'); lane.dataset.layer = String(i); place(lane, 0, 26 + i * 168, width, 114); });
+            layers.forEach((title, i) => { const lane = el('div', stage, title, 'sa-lane'); lane.dataset.layer = String(i); place(lane, 0, 26 + i * 168, width, 114); });
         }
         else {
             const ids = new Set(tasks.map(t => t.id));
@@ -262,18 +406,8 @@ const superView = (() => {
             apply();
         else
             fit();
-        if (arch) {
-            const d = el('details', root, '', 'sa-record');
-            el('summary', d, '当前工作树 · 源码分析与设计证据');
-            const source = projectSnapshot.architecture;
-            line(d, '分析范围', source?.source);
-            if (!p.reference)
-                line(d, '分层指纹', p.sourcesChecked ? p.stale.join('、') || '已核对，无变动' : '未核对');
-            for (const n of source?.nodes || [])
-                line(d, n.title, n.files);
-            for (const edge of source?.edges || [])
-                line(d, edge.from + ' → ' + edge.to, edge.label);
-        }
+        if (arch)
+            architectureEvidence(p);
     }
     function source(p, row) { return p.worktrees?.find(w => w.key === (row.worktree || 'local'))?.label || ''; }
     const liveStates = ['reserved', 'running', 'unknown'];
@@ -377,6 +511,8 @@ const superView = (() => {
         }
     }
     function render() {
+        flowObserver?.disconnect();
+        flowObserver = undefined;
         const data = projectSnapshot?.engineering;
         const p = data?.reference ? { ...data, nodes: data.reference.nodes } : data;
         let current = location.hash.slice(1);
@@ -395,7 +531,8 @@ const superView = (() => {
         mount();
         if (home !== snapshot.workspace) {
             home = snapshot.workspace;
-            selected = filter = q = '';
+            selected = filter = q = business = '';
+            panorama = false;
             camera = null;
             epoch++;
         }

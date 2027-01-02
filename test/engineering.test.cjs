@@ -101,6 +101,35 @@ test('Task batch budgets and upgrade of prior PI attempts without new session di
   await run('review',{task,attempt,passed:false,reason:'case missing',review:'revise',evidence:'test'});
   await run('retry',{task,reason:'new case'});assert.equal((await run('receive',input)).ignored,'stale');
 });
+test('Agent Forge architecture traces every business to sourced capabilities and interface contracts',async()=>{
+  const {architecture}=require('../build/plugin/execution');
+  const nodes=architecture(require('../changes/active/super-agent/architecture.json').nodes);
+  const businesses=nodes.filter(n=>n.layer===0);
+  assert.deepEqual(businesses.map(n=>n.title),['需求分析','任务规划','开发实施','测试验证','交付','WebUI','项目知识管理']);
+  const targets=new Set(nodes.flatMap(n=>n.deps));
+  for(const n of nodes){
+    assert.equal(n.kind,'actual');
+    if(n.layer)assert.ok(targets.has(n.id),`unreachable: ${n.id}`);
+    if(n.layer<2)assert.ok(n.deps.length,`no support: ${n.id}`);
+    else {
+      assert.doesNotMatch(n.title,/入度|算法|原子存储|拓扑排序/);
+      for(const key of ['entry','input','output','problem'])assert.ok(n.contract[key].trim(),n.id);
+    }
+  }
+  for(const file of new Set(nodes.flatMap(n=>n.files)))assert.ok((await fs.stat(path.join(__dirname,'..',file))).isFile(),file);
+});
+test('interface contracts round-trip without inventing fields for legacy nodes',async t=>{
+  const {run}=await fixture(t);await run('plan',web);
+  const contract={entry:'read',input:'订单号',output:'发货状态',problem:'客户需要跟进发货进度'};
+  const nodes=['orders','tracking','read'].map((id,layer)=>({id,layer,title:id,description:id,group:'orders',kind:'target',deps:[['tracking'],['read'],[]][layer]}));
+  const save=(layer,c)=>run('architecture',{nodes:nodes.map(n=>n.layer===layer?{...n,contract:c}:n)});
+  await assert.rejects(save(1,contract),/interface contract/);
+  for(const input of ['',undefined,'\0','x'.repeat(1001)])await assert.rejects(save(2,{...contract,input}),/Invalid or sensitive/);
+  await save(2,contract);
+  const saved=(await run()).nodes;
+  assert.deepEqual(saved[2].contract,contract);assert.equal(saved[0].contract,undefined);
+  assert.equal((await save(2,undefined)).nodes[2].contract,undefined);
+});
 test('same-layer calls and fictitious sources fail; concurrent writes cannot both win', async t=>{
   const {run}=await fixture(t);const {revision}=await run('plan',web);
   const item={id:'order',group:'order',title:'Order',description:'Orders',kind:'target',layer:0,deps:['order']};

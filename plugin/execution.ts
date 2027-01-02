@@ -14,7 +14,8 @@ type Attempt = {id:string; task:string; version:number; provider:string; status:
   sessionId?:string; messageId?:string; turnId?:string; model?:string; workspace:string; ended?:string; estimate:number;
   output?:string; outcome?:string; evidence?:string; files?:string[]; commit?:string; branch?:string; artifacts?:string[];
   error?:string; review?:string; verification?:string; cost?:number; tokens?:number; reviewedAt?:string};
-type Module = {id:string; title:string; group:string; layer:number; deps:string[]; description:string; term:string; files:string[]; kind:string};
+type InterfaceContract = {entry:string; input:string; output:string; problem:string};
+type Module = {id:string; title:string; group:string; layer:number; deps:string[]; description:string; term:string; files:string[]; kind:string; contract?:InterfaceContract};
 export function empty(): Project {
   return {schema:2,requirements:[],tasks:[],attempts:[],events:[],deliveries:[],nodes:[],limit:8,budget:null};
 }
@@ -46,8 +47,17 @@ export function projectView(p:Project) {
 }
 export function architecture(nodes:any[]): Module[] {
   check(Array.isArray(nodes) && nodes.length>0 && nodes.length<=200);
-  const modules=nodes.map(n=>({id:text(n.id,80),title:text(n.title,150),layer:n.layer,group:text(n.group,80),
-    deps:list(n.deps),description:text(n.description),term:text(n.term??n.title),files:paths(n.files),kind:text(n.kind)}));
+  const modules=nodes.map((n):Module=>{
+    const item:Module={id:text(n.id,80),title:text(n.title,150),layer:n.layer,group:text(n.group,80),
+      deps:list(n.deps),description:text(n.description),term:text(n.term??n.title),files:paths(n.files),kind:text(n.kind)};
+    // Older diagrams have only a description. Never infer a contract from a file name.
+    if(n.contract!==undefined){
+      const c=n.contract;
+      check(n.layer===2 && c && typeof c==='object' && !Array.isArray(c),'Invalid interface contract');
+      item.contract={entry:text(c.entry,240),input:text(c.input,1000),output:text(c.output,1000),problem:text(c.problem,1000)};
+    }
+    return item;
+  });
   const byId=new Map(modules.map(n=>[n.id,n]));
   check(byId.size===modules.length,'Duplicate module');
   for (const n of modules) {

@@ -1,6 +1,6 @@
 # Agent Forge · 智能体工坊
 
-**0.23.0** · 你提出需求，Super Agent 组织开发和验证。从主项目或任一 Git 工作树打开工作台，即可查看同仓库各分支的需求、进度和交付证据，不用手动关联。执行与验收仍在来源工作树进行。
+**0.24.0** · 你提出需求，Super Agent 组织开发和验证。从主项目或任一 Git 工作树打开工作台，即可查看同仓库各分支的需求、进度和交付证据。执行与验收仍在来源工作树进行。
 
 Agent Forge 支持 PI-Desktop 和 MCP 客户端。已有安装可直接沿用原工具配置、Skill 和本地项目档案。
 
@@ -9,6 +9,7 @@ Agent Forge 支持 PI-Desktop 和 MCP 客户端。已有安装可直接沿用原
 1. PI-Desktop 在插件页导入官方 `.piplug` 并审阅权限。Antigravity、Codex、Claude Code 和 Pi 使用 [MCP 与 Skill](llmdoc/hosts/mcp.mdx)。独立的 [Rust/Wasm 预览](llmdoc/hosts/rust-cloud.mdx) 不含工程内核，勿重复安装同 ID 插件。
 2. 在项目对话中说：“用 Super Agent 增加每日任务完成通知，完成后给我测试结果。”主会话读取项目规则、查找知识、拆分必要工作，不要求你维护任务表。
 3. 想看进展再说“打开当前项目工作台”。[工作台](llmdoc/workbench/web-console.mdx) 只设项目总览、工程 DAG、项目架构、开发记录、项目文档和 Git。点击总览中的需求查看任务和验收详情。只监听 `127.0.0.1`，不要分享私有链接或转发端口。
+4. 在「项目架构」按业务查看支撑能力和具体接口，点击接口了解功能、输入、输出和解决的问题。切换「全景画布」可缩放和拖动。Agent Forge 自身的[三层图与接续方法](llmdoc/architecture.mdx#项目架构图)不作为其他项目的默认数据。
 
 ## 自举开发
 

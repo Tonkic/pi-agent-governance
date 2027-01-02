@@ -9,6 +9,8 @@ code:
     - plugin/browser.ts
     - plugin/panel.ts
     - plugin/renderer/index.html
+    - plugin/renderer/super.ts
+    - test/super-browser.cjs
     - web/*
     - plugin/workbench-tool.ts
 ---
@@ -57,6 +59,12 @@ node build/web/server.js --workspace D:/projects/example --port 4719  # 可选�
 - **项目文档**：按目录分类阅读 Markdown 文档，无独立“行为文档”重复页。
 
 旧需求与团队链接回到总览，旧看板链接进入 DAG。未建立工程档案的项目保留原兼容界面。
+
+## 阅读项目架构
+
+业务视图按「业务层 → 抽象层 → 具体接口实现层」显示。默认按主责业务分组，共享节点只出现一次；选中节点高亮支撑路径并显示跨业务连线。用「业务范围」筛选会带出该业务真正依赖的共享能力和接口。窄屏按层纵向阅读。
+
+点选接口查看功能、入口、输入、输出、解决的业务问题和源码。旧节点仅展示已有信息。切换「全景画布」可拖动和缩放整图，再选「业务视图」返回；两者共用当前图与详情，均不新增导航页。工程图来源与接续见[架构](../architecture.mdx#项目架构图)。
 
 ## 项目文档阅读
 

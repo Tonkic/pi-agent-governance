@@ -208,15 +208,41 @@
 .sa-stage path {fill:none;stroke:var(--muted);stroke-width:1.7;stroke-linejoin:round}
 .sa-stage path.sa-focus {stroke:var(--accent);stroke-width:3}
 .sa-zone {border-left:1.5px dashed var(--muted);opacity:.5;z-index:1}
-.sa-stage [data-layer='0'] {--tone:#7952cb}
-.sa-stage [data-layer='1'] {--tone:#008775}
-.sa-stage [data-layer='2'] {--tone:#3074c3}
+:is(.sa-stage,.sa-flow-head) [data-layer='0'] {--tone:#7952cb}
+:is(.sa-stage,.sa-flow-head) [data-layer='1'] {--tone:#008775}
+:is(.sa-stage,.sa-flow-head) [data-layer='2'] {--tone:#3074c3}
 .sa-lane {display:flex;align-items:center;padding-left:16px;background:color-mix(in srgb,var(--tone) 10%,var(--surface));border-radius:15px;border-left:5px solid var(--tone);font-weight:700;font-size:16px}
 .sa-column {font-weight:600;letter-spacing:.4px}
 .sa-page .sa-node {display:flex;align-items:stretch;flex-direction:column;gap:5px;text-align:left;justify-content:center;overflow:hidden;z-index:3;border-top:4px solid var(--tone,var(--line));box-shadow:var(--card-shadow);font-size:15px;line-height:1.4}
 .sa-node span,.sa-node strong {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .sa-node span {font-size:13px}
 .sa-page .sa-node[aria-pressed=true] {outline:2px solid var(--accent);outline-offset:2px}
+/* Architecture: the readable map and the zoom canvas share layer colors. */
+.sa-map {grid-template-columns:minmax(0,1fr) clamp(280px,26%,390px);--canvas-height:clamp(440px,calc(100vh - 290px),920px)}
+.sa-map .sa-inspect {align-self:start}
+.sa-flow-scroll {min-width:0;max-height:var(--canvas-height);overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:16px;scroll-padding-top:64px}
+.sa-flow-head,.sa-flow-row {display:grid;grid-template-columns:minmax(0,.86fr) minmax(0,1fr) minmax(0,1.32fr);gap:clamp(28px,3.1vw,56px);padding:14px 18px}
+.sa-flow-head {position:sticky;top:0;z-index:4;background:var(--surface);border-bottom:1px solid var(--line)}
+.sa-flow-head .sa-lane {padding:7px 10px;gap:6px;border-radius:8px;border-left-width:3px;font-size:14px}
+.sa-lane span {margin-left:auto;font:12px var(--font-mono);color:var(--muted)}
+.sa-flow>.sa-flow-row {position:relative;border-bottom:1px solid var(--line)}
+.sa-flow-row:nth-child(even) {background:color-mix(in srgb,var(--subtle) 55%,var(--surface))}
+.sa-flow-column {display:flex;flex-direction:column;justify-content:center;gap:8px;min-width:0}
+.sa-page .sa-flow-card {position:relative;z-index:3;display:grid;gap:4px;min-width:0;grid-template-columns:minmax(0,1fr);text-align:left;line-height:1.5;padding:10px 12px;border-left:3px solid var(--tone);box-shadow:none;font-size:14px}
+.sa-flow-card[data-layer='0'] strong {font-size:16px}
+.sa-flow-card[data-linked] {border-color:var(--tone);background:color-mix(in srgb,var(--tone) 7%,var(--surface))}
+.sa-page .sa-flow-card[aria-pressed=true] {outline:2px solid var(--tone);outline-offset:2px}
+.sa-flow-card code,.sa-contract code {font:12px/1.45 var(--font-mono);color:var(--muted);overflow-wrap:anywhere;white-space:normal}
+.sa-flow-card code {white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.sa-flow svg {width:100%;height:100%}
+.sa-flow path:not(.sa-focus) {stroke:var(--muted);opacity:.6;stroke-width:1.4}
+.sa-flow path[data-cross] {stroke-dasharray:5 3}
+.sa-flow path.sa-focus {stroke-width:2.2}
+.sa-page .sa-mobile-label {display:none}
+.sa-page .sa-category {color:var(--accent);font-weight:600;margin-bottom:4px}
+.sa-contract {margin-bottom:14px;border-bottom:1px solid var(--line);padding-bottom:6px;user-select:text}
+.sa-contract code {display:block;padding:8px 10px;background:var(--subtle);border-radius:6px;color:var(--text)}
+.sa-contract .sa-line small {font-weight:600;color:var(--accent)}
 @media(max-width:900px){
   [data-super] .app-shell {padding:0 14px}
   .sa-nav:not([hidden]) {overflow-x:auto;flex-wrap:nowrap;padding:8px 0}
@@ -240,6 +266,11 @@
   .af-kpi small {display:none}
 }
 @media(max-width:700px){
+  .sa-map {--canvas-height:52vh}
+  .sa-flow-head,.sa-flow svg {display:none}
+  .sa-flow-row {grid-template-columns:minmax(0,1fr);gap:12px;padding:16px}
+  .sa-flow-column:empty {display:none}
+  .sa-page .sa-mobile-label {display:block;font-weight:600}
   .af-project {display:block;font-size:11px;border:0;margin:2px 0 0;padding:0;max-width:50vw;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
   .af-grid {display:flex;flex-direction:column;margin-top:12px}
   .af-panel {padding:14px}

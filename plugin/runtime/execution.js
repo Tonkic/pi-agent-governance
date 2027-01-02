@@ -39,8 +39,17 @@ function projectView(p) {
 }
 function architecture(nodes) {
     check(Array.isArray(nodes) && nodes.length > 0 && nodes.length <= 200);
-    const modules = nodes.map(n => ({ id: (0, engineering_1.text)(n.id, 80), title: (0, engineering_1.text)(n.title, 150), layer: n.layer, group: (0, engineering_1.text)(n.group, 80),
-        deps: (0, engineering_1.list)(n.deps), description: (0, engineering_1.text)(n.description), term: (0, engineering_1.text)(n.term ?? n.title), files: (0, engineering_1.paths)(n.files), kind: (0, engineering_1.text)(n.kind) }));
+    const modules = nodes.map((n) => {
+        const item = { id: (0, engineering_1.text)(n.id, 80), title: (0, engineering_1.text)(n.title, 150), layer: n.layer, group: (0, engineering_1.text)(n.group, 80),
+            deps: (0, engineering_1.list)(n.deps), description: (0, engineering_1.text)(n.description), term: (0, engineering_1.text)(n.term ?? n.title), files: (0, engineering_1.paths)(n.files), kind: (0, engineering_1.text)(n.kind) };
+        // Older diagrams have only a description. Never infer a contract from a file name.
+        if (n.contract !== undefined) {
+            const c = n.contract;
+            check(n.layer === 2 && c && typeof c === 'object' && !Array.isArray(c), 'Invalid interface contract');
+            item.contract = { entry: (0, engineering_1.text)(c.entry, 240), input: (0, engineering_1.text)(c.input, 1000), output: (0, engineering_1.text)(c.output, 1000), problem: (0, engineering_1.text)(c.problem, 1000) };
+        }
+        return item;
+    });
     const byId = new Map(modules.map(n => [n.id, n]));
     check(byId.size === modules.length, 'Duplicate module');
     for (const n of modules) {

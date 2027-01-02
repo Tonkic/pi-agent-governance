@@ -1,7 +1,7 @@
 <!-- Generated from docs/ by scripts/build-docs.cjs. Do not edit. -->
 # 产物与安装 / Distributions
 
-**0.23.0** · Agent Forge 提供通用 MCP＋Skills＋本地 Web 工作台包（Antigravity、Codex、Claude Code、Pi）和 PI-Desktop 官方 `.piplug` 安装包。两者共用 Super Agent、工程调度、工具契约和工作区存储模块，均采用 TypeScript 编译产物，不要求安装 Rust；见 [交付规则](releasing.md)。
+**0.24.0** · Agent Forge 提供通用 MCP＋Skills＋本地 Web 工作台包（Antigravity、Codex、Claude Code、Pi）和 PI-Desktop 官方 `.piplug` 安装包。两者共用 Super Agent、工程调度、工具契约和工作区存储模块，均采用 TypeScript 编译产物，不要求安装 Rust；见 [交付规则](releasing.md)。
 
 插件与通用包均内置本地只读浏览器服务和界面，日常使用无需克隆本源码仓库。GitHub 协作绑定与推送日志仅保存在忽略的 `.remote-local/`，不进入任何分发包；见 [权威协作](../guides/collaboration.md)。
 

@@ -42,7 +42,7 @@
     "历史秘密扫描保持启用；唯一获批测试夹具例外为 blob d2c45515b924a1f69d92ef00b771e77b7318bbfe 的两条合成令牌，真实凭据、私钥与敏感路径一律拦截。",
     "产品更新按 SemVer 判级升版（纯记录不升版）；PI-Desktop 官方 .piplug 须在 PI-Desktop 内由 PluginCheck/PluginPack 生成，禁止脚本自制；1.x 起稳定 vX.Y.0 标签由人创建触发单次 GitHub Release，不自动发 npm 或静默安装。"
   ],
-  "current": "Agent Forge 0.23.0（本地 main，源码 3666be3）：工作台、启动器、MCP 服务和通用包统一使用 Agent Forge；PI 插件 ID、governance/governance_ui、super-agent Skill、旧命令别名、项目档案目录和真实仓库路径保持兼容。dev:sync 完整测试 308/308、Chrome 全套、MCP SDK、Rust 6 单测与面板 cargo check 通过；PI 热重载成功，PluginCheck 128 文件。",
+  "current": "Agent Forge 0.24.0（本地 main）：项目架构按 7 项业务、16 项支撑能力、25 个接口展示，支持业务筛选、接口输入输出与业务问题、共享路径和全景画布，保留六页只读工作台。工程图见 changes/active/super-agent/architecture.json，已在本工作树保存并核对 34 个来源；旧源码图与设计基线未替换。dev:sync 310/310、Chrome 回归和真实工程图四种宽度检查通过，已同步 Windows 开发目录；官方 PluginCheck / PluginPack 128 文件，未代替用户加载。",
   "next": [
     "核实 PI-Desktop 实际安装环境对包内 EXE 与 Wasm 的支持；不自动安装、替换或移除兼容版。"
   ],

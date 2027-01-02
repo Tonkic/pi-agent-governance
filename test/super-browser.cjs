@@ -32,6 +32,25 @@ async function preview(workspace,shots){
     const cross=page.locator('.sa-stage [data-cross]');assert.equal(await cross.count(),0);
     await page.locator('[data-node="records"]').click();assert.ok(await cross.count()>0);await shot('architecture');
     await page.locator('[data-node="records"]').click();assert.equal(await cross.count(),0);
+    if(!shots){
+      const scope=page.getByLabel('业务范围'),contract=page.locator('.sa-contract');
+      await scope.selectOption('order');
+      assert.deepEqual(await page.locator('.sa-flow-card').evaluateAll(xs=>xs.map(x=>x.dataset.node)),['order','records','out']);
+      assert.equal(await cross.count(),1);assert.equal(await page.locator('.sa-flow .sa-focus').count(),2);
+      await page.locator('[data-node="out"]').press('Enter');
+      const detail=await contract.innerText();
+      for(const text of ['接口功能','输入','输出','解决的业务问题','订单编号','配送结果','避免重复通知','<em>订单</em>'])assert.ok(detail.includes(text),text);
+      assert.equal(await contract.locator('em').count(),0);
+      await page.getByRole('button',{name:'全景画布'}).click();
+      assert.equal(await page.locator('.sa-canvas .sa-node').count(),4);assert.equal(await contract.innerText(),detail);
+      await page.getByRole('button',{name:'业务视图'}).click();
+      await scope.selectOption('');assert.equal(await page.locator('.sa-flow-card').count(),4);
+      await page.setViewportSize({width:380,height:820});
+      await page.locator('[data-node="out"]').click();assert.equal(await contract.innerText(),detail);
+      assert.ok(await page.locator('.sa-flow-scroll').evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+      await page.setViewportSize({width:1480,height:920});
+    }
     await click('dag');await page.locator('[data-node="T001"]').waitFor();
     const count=await page.locator('.sa-node').count();assert.equal(await page.locator('.sa-lane').count(),0);
     const pos=async id=>page.locator(`[data-node="${id}"]`).evaluate(n=>[n.offsetLeft,n.offsetTop]);
@@ -71,7 +90,10 @@ async function test(){
   try {
     await g.run({action:'init'});const call=(operation,input,expectedRevision)=>g.run({action:'engineering',operation,input,expectedRevision});
     let s=await call('snapshot');s=await call('plan',require('../changes/active/super-agent/notification.json'),s.revision);
-    s=await call('architecture',{nodes:[['order',0,'order',['records']],['notify',0,'notify',['records']],['records',1,'notify',['out']],['out',2,'notify',[]]].map(([id,layer,group,deps])=>({id,layer,group,deps,kind:'target',title:id,description:id}))},s.revision);
+    const nodes=[['order',0,'order',['records']],['notify',0,'notify',['records']],['records',1,'notify',['out']],['out',2,'notify',[]]]
+      .map(([id,layer,group,deps])=>({id,layer,group,deps,kind:'target',title:id,description:id}));
+    nodes[3].contract={entry:'<em>订单</em>',input:'订单编号',output:'配送结果',problem:'避免重复通知'};
+    s=await call('architecture',{nodes},s.revision);
     await g.write('llmdoc/engineering/check.mdx','---\ndescription: 路由\nkind: guide\n---\n# 交接测试\n\n[必读规则](../base.mdx)\n\n<script>throw Error(1)</script>');
     await g.write('llmdoc/base.mdx','# 前置规则');await g.write('llmdoc/meta.json','{}');
     s=await call('advance',{},s.revision);
