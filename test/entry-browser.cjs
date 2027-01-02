@@ -50,6 +50,7 @@ const { fixture } = require('./pi-fixture.cjs');
     }
     const page = reference;
     await event(page, 'view:open');
+    assert.equal(await page.locator('#project').getAttribute('title'), null);
     assert.equal(await page.locator('#open').isDisabled(), true); assert.equal(f.opened.length, 0);
     await page.locator('#refresh').click(); await ready(page);
     await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));

@@ -64,7 +64,9 @@ test('fixture builds both artifacts, deterministic manifest, valid install lock 
   assert.deepEqual(names.filter(n => n.startsWith('build/plugin/')).sort(), sharedModules.map(n => `build/plugin/${n}.js`).sort());
   for (const name of skillFiles) assert.ok(names.includes(`plugin/skills/architecture-copilot/${name}`));
   const metadata = JSON.parse(fs.readFileSync(path.join(unpack, 'package.json')));
-  assert.equal(metadata.bin['agent-governance-mcp'], 'build/mcp/server.js'); assert.deepEqual(metadata.dependencies, f.pkg.dependencies); assert.equal(metadata.scripts, undefined);
+  assert.equal(metadata.bin['agent-forge-mcp'], 'build/mcp/server.js');
+  for (const cmd of ['mcp','web','collaboration']) assert.equal(metadata.bin[`agent-governance-${cmd}`],metadata.bin[`agent-forge-${cmd}`]);
+  assert.ok(files.some(a=>a.name===`agent-forge-mcp-skills-${f.pkg.version}.tgz`)); assert.deepEqual(metadata.dependencies, f.pkg.dependencies); assert.equal(metadata.scripts, undefined);
   assert.ok(names.includes('npm-shrinkwrap.json'));
   execFileSync(process.execPath, [process.env.npm_execpath, 'ci', '--omit=dev', '--ignore-scripts', '--offline'], { cwd: unpack, stdio: 'pipe' });
   assert.equal(execFileSync(process.execPath, [path.join(unpack, 'build/mcp/server.js')], { cwd: unpack, encoding: 'utf8' }).trim(), '1.0.0 shared');

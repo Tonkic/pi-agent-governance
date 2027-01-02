@@ -12,6 +12,7 @@ async function preview(workspace,shots){
     await page.goto(app.url);await page.locator('.sa-nav').waitFor();await shot('overview');
     assert.equal(await page.title(),'智能体工坊 · Agent Forge');
     assert.equal(await page.locator('.sa-brand').textContent(),'Agent Forge');
+    assert.equal(await page.locator('.af-project').getAttribute('title'),workspace);
     assert.deepEqual(await page.locator('.sa-nav a').allTextContents(),['项目总览','工程 DAG','项目架构','开发记录','项目文档','Git']);
     assert.equal(await page.locator('.af-kpi').count(),4);
     assert.ok(await page.locator('.af-req').count()>0);

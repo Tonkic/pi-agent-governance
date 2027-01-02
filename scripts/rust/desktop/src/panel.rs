@@ -24,6 +24,7 @@ fn reset() {
     let _ = el("open").set_attribute("disabled", "");
     let _ = el("refresh").remove_attribute("disabled");
     el("project").set_text_content(Some("—"));
+    let _ = el("project").remove_attribute("title");
     text("status", "请刷新项目状态", "Refresh the project status.");
 }
 fn update(open: bool) {
@@ -55,7 +56,15 @@ fn update(open: bool) {
                 && r["open"].is_boolean()
             {
                 REV.with(|x| *x.borrow_mut() = r["revision"].as_str().map(str::to_owned));
-                el("project").set_text_content(r["workspace"].as_str());
+                let workspace = r["workspace"].as_str().unwrap_or_default();
+                let name = workspace.trim_end_matches(['/', '\\']).rsplit(['/', '\\']).next().unwrap_or_default();
+                let normalized = name.to_ascii_lowercase().replace(['_', '.', ' '], "-");
+                let label = match normalized.as_str() {
+                    "pi-agent-governance" | "agent-governance" | "pi-agent-forge" | "agent-forge" => "Agent Forge",
+                    _ => workspace,
+                };
+                el("project").set_text_content(Some(label));
+                let _ = el("project").set_attribute("title", workspace);
                 if r["open"] == true {
                     text("status", "工作台服务已连接", "Workbench connected");
                 } else {

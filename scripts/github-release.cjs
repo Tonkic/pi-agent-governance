@@ -12,7 +12,7 @@ function readAssets(directory, version, sourceRef) {
   const read = name => fs.readFileSync(safeFile(directory, name));
   const manifestBytes = read('asset-manifest.json'), manifest = JSON.parse(manifestBytes);
   const expected = new Map([
-    ['mcp-skills', `agent-governance-mcp-skills-${version}.tgz`],
+    ['mcp-skills', `agent-forge-mcp-skills-${version}.tgz`],
     ['pi-desktop', `io.github.tonkic.agent-governance-${version}.piplug`]
   ]);
   if (manifest.schemaVersion !== 1 || manifest.sourceRef !== sourceRef || manifest.version !== version || manifest.assets?.length !== 2) fail('Asset manifest/source mismatch');
@@ -40,7 +40,7 @@ function transport(token, fetchImpl = fetch) {
     if (u.protocol !== 'https:' || u.username || u.password || !['api.github.com', 'uploads.github.com'].includes(u.hostname) || u.port || !u.pathname.startsWith(`/repos/${repository}/`)) fail('Unexpected GitHub endpoint');
     let response;
     try {
-      response = await fetchImpl(url, { method, redirect: 'error', signal: AbortSignal.timeout(120000), headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'agent-governance-release', ...(body ? { 'Content-Type': binary ? 'application/octet-stream' : 'application/json' } : {}) }, ...(body ? { body: binary ? body : JSON.stringify(body) } : {}) });
+      response = await fetchImpl(url, { method, redirect: 'error', signal: AbortSignal.timeout(120000), headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'agent-forge-release', ...(body ? { 'Content-Type': binary ? 'application/octet-stream' : 'application/json' } : {}) }, ...(body ? { body: binary ? body : JSON.stringify(body) } : {}) });
     } catch { fail('GitHub request outcome unknown; stop and inspect remotely. No mutation retry.'); }
     if (method === 'GET' && response.status === 404) return { status: 404 };
     if (response.status !== (method === 'GET' ? 200 : 201)) fail('Unexpected GitHub response; stop and inspect remotely. No mutation retry.');
@@ -51,7 +51,7 @@ function transport(token, fetchImpl = fetch) {
 async function publishRelease({ tag, version, sourceRef, files, request, markAttempt }) {
   fullSha(sourceRef);
   if (!decision(tag, version).publish) return { published: false };
-  const expected = [`agent-governance-mcp-skills-${version}.tgz`, `io.github.tonkic.agent-governance-${version}.piplug`, 'asset-manifest.json', 'SHA256SUMS'];
+  const expected = [`agent-forge-mcp-skills-${version}.tgz`, `io.github.tonkic.agent-governance-${version}.piplug`, 'asset-manifest.json', 'SHA256SUMS'];
   if (!Array.isArray(files) || files.length !== expected.length || new Set(files.map(f => f.name)).size !== expected.length || files.some(f => !expected.includes(f.name) || !Buffer.isBuffer(f.bytes) || !f.bytes.length) || typeof markAttempt !== 'function') fail('Both validated artifacts and checksums are required before publication');
   const get = async url => {
     const response = await request('GET', url);

@@ -61,16 +61,16 @@ async function main() {
   const validateUi = new Ajv({ allErrors: false, strict: false }).compile(workbenchTool.schema);
   const workbench = new BrowserWorkbench({ assetRoot: path.join(packageRoot, 'plugin'), webAssetsRoot: path.join(packageRoot, 'web') });
   let closing = false;
-  const server = new Server({ name: 'agent-governance', version }, {
+  const server = new Server({ name: 'agent-forge', title: 'Agent Forge', version }, {
     capabilities: { tools: {}, resources: {}, prompts: {} },
     instructions: 'Use only in a trusted repository. Read status and README first. Explicit user scope authorizes writes; prompts and Skills do not. No automatic init, Agent turn or host control. Tests/approvals remain caller-attested.'
   });
   server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: [{
     name: tool.name, description: tool.description, inputSchema: tool.schema,
-    annotations: { title: 'Repository governance', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true }
+    annotations: { title: 'Agent Forge · Project tools', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true }
   }, {
     name: workbenchTool.name, description: workbenchTool.description, inputSchema: workbenchTool.schema,
-    annotations: { title: 'Browser workbench', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
+    annotations: { title: 'Agent Forge · Browser workbench', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
   }] }));
   server.setRequestHandler(CallToolRequestSchema, async (request) => {
     const args = request.params.arguments;
@@ -85,7 +85,7 @@ async function main() {
       return { content: [{ type: 'text', text: JSON.stringify(result) }] };
     } catch {
       // Core/Git errors can include caller-supplied paths or arguments. Never echo them over MCP.
-      return { isError: true, content: [{ type: 'text', text: 'Governance operation rejected. Check status, task scope, paths, locks and required current revisions. No success is attested.' }] };
+      return { isError: true, content: [{ type: 'text', text: 'Agent Forge rejected the operation. Check status, task scope, paths, locks and required current revisions. No success is attested.' }] };
     }
   });
   server.setRequestHandler(ListResourcesRequestSchema, async () => ({ resources: inventory.map(file => ({

@@ -1,8 +1,8 @@
 # Agent Forge · 智能体工坊
 
-**0.22.0** · 你提出需求，Super Agent 组织开发和验证。从主项目或任一 Git 工作树打开工作台，即可查看同仓库各分支的需求、进度和交付证据，不用手动关联。执行与验收仍在来源工作树进行。
+**0.23.0** · 你提出需求，Super Agent 组织开发和验证。从主项目或任一 Git 工作树打开工作台，即可查看同仓库各分支的需求、进度和交付证据，不用手动关联。执行与验收仍在来源工作树进行。
 
-原 Agent Governance 的插件 ID `io.github.tonkic.agent-governance`、工具 `governance` / `governance_ui`、Skill `super-agent` 及项目数据位置保持不变。
+Agent Forge 支持 PI-Desktop 和 MCP 客户端。已有安装可直接沿用原工具配置、Skill 和本地项目档案。
 
 ## 快速开始
 

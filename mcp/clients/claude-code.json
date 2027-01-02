@@ -1,9 +1,9 @@
 {
   "mcpServers": {
-    "governance": {
+    "agent-forge": {
       "type": "stdio",
       "command": "C:/Program Files/nodejs/node.exe",
-      "args": ["C:/tools/agent-governance/build/mcp/server.js", "--host", "claude-code"]
+      "args": ["C:/tools/agent-forge/build/mcp/server.js", "--host", "claude-code"]
     }
   }
 }

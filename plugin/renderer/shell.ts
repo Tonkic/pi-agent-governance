@@ -8,9 +8,13 @@ function closeWorkbenchDisclosures() {
     if (details) details.open = false;
   }
 }
+function projectLabel(workspace: string) {
+  const name = workspace.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || workspace;
+  return /^(?:pi[-_. ])?agent[-_. ](?:governance|forge)$/i.test(name) ? 'Agent Forge' : name;
+}
 function renderWorkbenchSummary(loading = false) {
   const workspace = snapshot?.workspace;
-  text('summary-workspace-name', workspace ? workspace.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || workspace : '—');
+  text('summary-workspace-name', workspace ? projectLabel(workspace) : '—');
   text('summary-workspace-path', workspace || '—');
   text('summary-state', snapshot ? (snapshot.state ? labels[snapshot.state.status] || snapshot.state.status : t('uninitialized')) : '—');
   text('summary-task', snapshot?.state?.task || (snapshot ? t('noTask') : '—'));

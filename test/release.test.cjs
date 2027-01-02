@@ -19,9 +19,10 @@ test('only exact stable vX.Y.0 tags X>=1 qualify; 0.x/patch/prerelease/build/lea
   assert.throws(() => decision('v1.1.0', '1.2.0'), /mismatch/);
   for (const [key, value] of [['enabled', false], ['rule', 'stable-major-tag-only'], ['allowSupersede', true], ['npmPublish', true], ['marketplacePublish', true], ['autoInstall', true], ['createTags', true], ['repository', 'other/repo']]) assert.throws(() => validatePolicy({ ...policy, [key]: value }), /approval/);
 });
-test('0.22.0 Agent Forge does not auto-publish or install', () => {
+test('0.23.0 Agent Forge does not auto-publish or install', () => {
   const { version } = require('../package.json');
-  assert.equal(version, '0.22.0');
+  assert.equal(version, '0.23.0');
+  assert.equal(require('../package.json').name, 'agent-forge');
   assert.equal(decision(`v${version}`, version).publish, false);
   assert.equal(decision(undefined, version).publish, false);
   for (const key of ['npmPublish', 'marketplacePublish', 'autoInstall', 'createTags']) assert.equal(policy[key], false);
@@ -41,7 +42,7 @@ test('immutable full SHA tag must be on main ancestry; no implicit tag creation'
 });
 function remote(options = {}) {
   const version = options.version || '1.0.0', tag = `v${version}`;
-  const calls = [], uploaded = [], files = [`agent-governance-mcp-skills-${version}.tgz`, `io.github.tonkic.agent-governance-${version}.piplug`, 'asset-manifest.json', 'SHA256SUMS'].map(name => ({ name, bytes: Buffer.from('fixture') }));
+  const calls = [], uploaded = [], files = [`agent-forge-mcp-skills-${version}.tgz`, `io.github.tonkic.agent-governance-${version}.piplug`, 'asset-manifest.json', 'SHA256SUMS'].map(name => ({ name, bytes: Buffer.from('fixture') }));
   const release = { id: 42, tag_name: tag, target_commitish: sha, draft: false, prerelease: false };
   const request = async (method, url, body, binary) => {
     calls.push({ method, url, body, binary });

@@ -256,7 +256,7 @@ const superView = (() => {
     root.replaceChildren();root.hidden=['git-section','documents-section'].includes(page);
     text('page-title',pages[page]);root.dataset.page=page;if(root.hidden)return;
     const tasks=p.tasks,reqs=[...p.requirements].sort((a,b)=>Number(a.status==='delivered')-Number(b.status==='delivered')||b.updated.localeCompare(a.updated));
-    if(page==='overview')el('span',document.getElementById('page-title'),home.split(/[\\/]/).pop(),'af-project');
+    if(page==='overview')el('span',document.getElementById('page-title'),projectLabel(home),'af-project').title=home;
     for(const warning of p.warnings||[])el('p',root,warning,'sa-sub');
     if(filter&&!reqs.some(r=>r.id===filter)){filter=selected='';camera=null;}
     if(page==='dag'||page==='architecture'){

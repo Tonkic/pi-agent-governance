@@ -1,4 +1,4 @@
 # Merge into ~/.codex/config.toml after replacing all absolute paths.
-[mcp_servers.governance]
+[mcp_servers.agent-forge]
 command = "C:/Program Files/nodejs/node.exe"
-args = ["C:/tools/agent-governance/build/mcp/server.js", "--workspace", "D:/projects/example"]
+args = ["C:/tools/agent-forge/build/mcp/server.js", "--workspace", "D:/projects/example"]

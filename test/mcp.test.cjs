@@ -29,6 +29,7 @@ async function fixture(t, entry = server, cwd = repo) {
 
 test('real SDK handshake exposes shared schema, no host control and no automatic initialization', async t => {
   const f = await fixture(t);
+  assert.equal(f.client.getServerVersion().name, 'agent-forge');
   assert.equal(f.client.getServerVersion().version, require('../package.json').version);
   assert.deepEqual(Object.keys(f.client.getServerCapabilities()).sort(), ['prompts', 'resources', 'tools']);
   const { tools } = await f.client.listTools();

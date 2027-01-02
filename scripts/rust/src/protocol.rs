@@ -51,7 +51,7 @@ async fn handle(
             };
             *initialized = true;
             Ok(
-                json!({"protocolVersion":version,"serverInfo":{"name":"agent-governance-native","version":env!("CARGO_PKG_VERSION")},"capabilities":{"tools":{},"resources":{},"prompts":{}}}),
+                json!({"protocolVersion":version,"serverInfo":{"name":"agent-forge-native","title":"Agent Forge","version":env!("CARGO_PKG_VERSION")},"capabilities":{"tools":{},"resources":{},"prompts":{}}}),
             )
         }
         Some("ping") => Ok(json!({})),

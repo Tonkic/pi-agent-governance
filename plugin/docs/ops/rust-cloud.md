@@ -11,7 +11,7 @@ Windows x64 原生预览版 `0.15.0-alpha.3` 从 `scripts/rust/` 构建。下载
 
 ```powershell
 $commit = git rev-parse HEAD
-$dest = Join-Path $env:LOCALAPPDATA "AgentGovernance\$commit"
+$dest = Join-Path $env:LOCALAPPDATA "AgentForge\$commit"
 .\scripts\get-cloud.ps1 -RunId <运行编号> -Commit $commit -Destination $dest -Smoke
 & "$dest\governance.exe" --workspace $PWD.Path --serve
 ```

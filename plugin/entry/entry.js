@@ -33,11 +33,14 @@
   async function refresh() {
     if (busy) return;
     const owner = ++generation; state = null; lock(true);
-    $('project').textContent = '—'; $('status').textContent = copy.checking;
+    $('project').removeAttribute('title'); $('project').textContent = '—'; $('status').textContent = copy.checking;
     try {
       const value = await invoke({ action: 'status' });
       if (owner !== generation) return;
-      state = value; $('project').textContent = value.workspace;
+      state = value;
+      const label = value.workspace.replace(/[\\/]+$/, '').split(/[\\/]/).pop();
+      $('project').textContent = /^(?:pi[-_. ])?agent[-_. ](?:governance|forge)$/i.test(label) ? 'Agent Forge' : value.workspace;
+      $('project').title = value.workspace;
       $('status').textContent = value.open ? copy.connected : copy.closed;
     } catch { if (owner === generation) $('status').textContent = copy.failed; }
     finally { if (owner === generation) lock(false); }
@@ -52,7 +55,7 @@
     } catch { if (owner === generation) { state = null; $('status').textContent = copy.failed; } }
     finally { if (owner === generation) lock(false); }
   });
-  const invalidate = () => { generation++; state = null; lock(false); $('project').textContent = '—'; $('status').textContent = copy.stale; };
+  const invalidate = () => { generation++; state = null; lock(false); $('project').removeAttribute('title'); $('project').textContent = '—'; $('status').textContent = copy.stale; };
   $('refresh').addEventListener('click', refresh);
   window.pluginBridge?.on?.('workspace:changed', invalidate);
   window.pluginBridge?.on?.('view:open', invalidate);
