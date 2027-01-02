@@ -26,7 +26,7 @@ export async function migrated(g:Governance) { return (await read(g)).raw!==null
 // Caller holds the current worktree lock. Peers are read-only atomic snapshots.
 export async function portfolio(g:Governance, checkSources=false) {
   const {p,raw,revision}=await read(g);
-  const view=await repositoryView(g,p,raw!==null,revision(raw));
+  const view=await repositoryView(g,p,raw!==null,revision(raw),true);
   if(!view.initialized) return null;
   const stale:string[]=[];
   if(checkSources) for(const [file,expected] of Object.entries(p['fingerprints']??{})) {

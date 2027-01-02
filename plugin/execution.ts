@@ -44,7 +44,7 @@ export function projectView(p:Project) {
     (p.budget===null || spent<p.budget) && !(t.writes.length && live.some(x=>x.writes.length))).map(t=>t.code),
     recovery:p.attempts.filter(a=>['reserved','running','unknown'].includes(a.status)).map(a=>({attempt:a.id,task:a.task,provider:a.provider,delegationId:a.delegationId,sessionId:a.sessionId,messageId:a.messageId,workspace:a.workspace}))};
 }
-function architecture(nodes:any[]): Module[] {
+export function architecture(nodes:any[]): Module[] {
   check(Array.isArray(nodes) && nodes.length>0 && nodes.length<=200);
   const modules=nodes.map(n=>({id:text(n.id,80),title:text(n.title,150),layer:n.layer,group:text(n.group,80),
     deps:list(n.deps),description:text(n.description),term:text(n.term??n.title),files:paths(n.files),kind:text(n.kind)}));

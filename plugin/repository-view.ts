@@ -3,7 +3,7 @@ import { lstat, realpath, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import * as path from 'node:path';
 import { WorkspaceStore } from './workspace-store';
-import { projectView, type Project } from './execution';
+import { architecture, projectView, type Project } from './execution';
 
 const hash=(s:string)=>createHash('sha256').update(s).digest('hex');
 const canonical=(s:string)=>process.platform==='win32'?path.resolve(s).toLowerCase():path.resolve(s);
@@ -44,13 +44,15 @@ async function members(root:string) {
 
 // Projection only: never pass the combined project to transition(), persist it,
 // use it for legacy session collection or charge another worktree's budget.
-export async function repositoryView(g:WorkspaceStore,local:Project,initialized:boolean,revision:string) {
+export async function repositoryView(g:WorkspaceStore,local:Project,initialized:boolean,revision:string,includeReference=false) {
   const view=projectView({...local,requirements:[...local.requirements],attempts:[...local.attempts],
     events:[...local.events],deliveries:[...local.deliveries]});
   const warnings:string[]=[], stamps:string[]=[revision];
   const worktrees:{key:string;workspace:string;label:string;local:boolean}[]=[];
+  // Browser-only fallback: never assign peer nodes or fingerprints to the local project.
+  let reference:{key:string;label:string;nodes:Project['nodes']}|undefined;
   const finish=()=>({...view,initialized:initialized||view.requirements.length>0,localInitialized:initialized,
-    worktrees,warnings,revision,viewRevision:hash(JSON.stringify([stamps,worktrees,warnings]))});
+    ...(reference?{reference}:{}),worktrees,warnings,revision,viewRevision:hash(JSON.stringify([stamps,worktrees,warnings]))});
   let repo:Awaited<ReturnType<typeof members>>;
   try {repo=await members(await realpath(g.root));} catch(e) {
     if(e.code!=='ENOENT')warnings.push('无法核实 Git 工作树，仅显示当前目录');
@@ -93,6 +95,12 @@ export async function repositoryView(g:WorkspaceStore,local:Project,initialized:
       view.attempts.push(...source.attempts);
       view.deliveries.push(...source.deliveries);
       source.stages.forEach((layer,i)=>(view.stages[i]??=[]).push(...layer));
+      if(includeReference&&!local.nodes.length&&!reference&&Array.isArray(source.nodes)&&source.nodes.length){
+        try {
+          const nodes=architecture(source.nodes);
+          reference={key,label:tree.label,nodes};
+        } catch {warnings.push(`无法展示 ${tree.label} 的分层参考图`);}
+      }
     } catch(e) {
       if(e.code!=='ENOENT')warnings.push(`未能核实工作树 ${tree.label} 的工程档案，已跳过`);
     }

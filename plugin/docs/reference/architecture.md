@@ -30,7 +30,7 @@
 | `behaviors.ts` | 读取编号说明、绑定配置与本机隔离浏览器检查证据 | `behaviorSnapshot` |
 | `documents.ts`、`renderer/documents.ts` | 受限 Markdown/MDX 扫描、正文安全渲染与内部链接/标题定位（不执行组件） | `documents`、`governance.documents` |
 | `collaboration-cli.ts`、`collaboration.ts`、`collaboration-program.ts` | 显式 GitHub 分支绑定优先解析、隔离 bare 仓库权威文档读取与独立分支推送/核对 | `collaborate`、`authority`、`collaborationProgram` |
-| `renderer/` | `super.ts` 按工程快照展示分层架构、DAG、看板、团队和档案，未切换项目保留原四页 | `panel.ts`、`shell.ts`、`super.ts` |
+| `renderer/` | `super.ts` 展示项目总览大屏、工程 DAG、项目架构、开发记录、项目文档和 Git，未建档项目保留兼容界面 | `panel.ts`、`shell.ts`、`super.ts` |
 
 样式按序分层：`tokens.css`（语义变量）→ `panel.css`（基础控件）→ `shell.css`（导航与顶栏）→ `views.css`（业务视图）→ `documents.css` / `help.css`。
 

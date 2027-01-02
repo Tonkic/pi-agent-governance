@@ -7,11 +7,22 @@ async function preview(workspace,shots){
     browser=await chromium.launch({headless:true,executablePath:process.env.PI_BROWSER||undefined});
     const page=await browser.newPage({locale:'zh-CN',viewport:{width:1480,height:920}});
     const errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(7000);
-    const click=id=>page.locator(`.sa-nav a[href="#${id}"]`).click();
+    const click=async id=>{const link=page.locator(`.sa-nav a[href="#${id}"]`);await link.click();await page.locator(`.sa-nav a[href="#${id}"][aria-current]`).waitFor()};
     const shot=async name=>{if(shots)await page.screenshot({path:path.join(shots,`super-${name}.png`)})};
     await page.goto(app.url);await page.locator('.sa-nav').waitFor();await shot('overview');
     assert.equal(await page.title(),'智能体工坊 · Agent Forge');
     assert.equal(await page.locator('.sa-brand').textContent(),'Agent Forge');
+    assert.deepEqual(await page.locator('.sa-nav a').allTextContents(),['项目总览','工程 DAG','项目架构','开发记录','项目文档','Git']);
+    assert.equal(await page.locator('.af-kpi').count(),4);
+    assert.ok(await page.locator('.af-req').count()>0);
+    assert.equal(await page.locator('.sa-record').count(),0);
+    if(!shots){
+      assert.equal(await page.locator('.af-ring strong').textContent(),'0%');
+      assert.deepEqual(await page.locator('.af-kpi strong').allTextContents(),['0 / 1','0 / 4','1','0']);
+      assert.equal(await page.locator('.af-activity .af-event').count(),2);
+      await page.locator('.af-req').first().click();await page.locator('.sa-inspect .sa-group').first().waitFor();
+      await page.locator('.sa-inspect summary').first().click();assert.match(await page.locator('.sa-inspect').innerText(),/用户原文/);
+    }
     const icon=await page.request.get(app.origin+'/panel/forge.svg');
     assert.equal(icon.status(),200);assert.match(icon.headers()['content-type'],/^image\/svg\+xml/);
     await click('architecture');await page.locator('.sa-lane').first().waitFor();
@@ -25,15 +36,16 @@ async function preview(workspace,shots){
     const pos=async id=>page.locator(`[data-node="${id}"]`).evaluate(n=>[n.offsetLeft,n.offsetTop]);
     const a=await pos('T001'),b=await pos('T002'),c=await pos('T003');assert.equal(a[0],b[0]);assert.notEqual(a[1],b[1]);assert.ok(c[0]>a[0]);
     await page.locator('[data-node="T003"]').click();assert.match(await page.locator('.sa-inspect').innerText(),/验收标准/);await shot('dag');
-    await click('board-section');await page.locator('.sa-row').first().waitFor();assert.equal(await page.locator('.sa-row').count(),count);
+    await page.getByRole('button',{name:'取消选择',exact:true}).click();
+    assert.equal(await page.locator('.sa-inspect .sa-row').count(),count);
     await click('history');await page.locator('.sa-page input').fill('T001');await page.locator('.sa-record summary').first().waitFor();
-    await click('requirements');await click('team');
     if(!shots){
-      await page.locator('.sa-page .sa-record').first().waitFor();
-      const team=await page.locator('.sa-page').innerText();
-      assert.match(team,/active-probe/);assert.doesNotMatch(team,/finished-probe/);
-      await click('history');await page.locator('.sa-page input').fill('finished-probe');
-      await page.locator('.sa-record summary').first().waitFor();
+      await page.locator('.sa-page input').fill('finished-probe');await page.locator('.sa-record summary').first().waitFor();
+      await page.evaluate(()=>location.hash='#team');await page.locator('.af-hero').waitFor();
+      assert.equal(new URL(page.url()).hash,'#overview');
+      await page.locator('.af-activity .af-event').filter({hasText:'执行中'}).click();
+      await page.locator('.sa-inspect .sa-record').first().waitFor();
+      const active=await page.locator('.sa-inspect').innerText();assert.match(active,/active-probe/);assert.doesNotMatch(active,/finished-probe/);
     }
     await click('git-section');await click('documents-section');
     if(!shots){
@@ -47,8 +59,9 @@ async function preview(workspace,shots){
     }
     await click('overview');
     await page.setViewportSize({width:380,height:820});await shot('mobile');
+    assert.ok(await page.locator('.sa-nav a').evaluateAll(links=>links.length===6&&links.every(a=>a.getBoundingClientRect().right<=innerWidth)));
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assert.deepEqual(errors,[]);
-    console.log('PASS live Super Agent browser: layers, cross-links, DAG, board, history, navigation, mobile',count);
+    console.log('PASS six-page dashboard: metrics, DAG, architecture, history, Git, docs, mobile',count);
   } finally {await browser?.close();await app.close()}
 }
 async function test(){

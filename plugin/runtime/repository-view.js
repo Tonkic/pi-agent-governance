@@ -90,13 +90,15 @@ async function members(root) {
 }
 // Projection only: never pass the combined project to transition(), persist it,
 // use it for legacy session collection or charge another worktree's budget.
-async function repositoryView(g, local, initialized, revision) {
+async function repositoryView(g, local, initialized, revision, includeReference = false) {
     const view = (0, execution_1.projectView)({ ...local, requirements: [...local.requirements], attempts: [...local.attempts],
         events: [...local.events], deliveries: [...local.deliveries] });
     const warnings = [], stamps = [revision];
     const worktrees = [];
+    // Browser-only fallback: never assign peer nodes or fingerprints to the local project.
+    let reference;
     const finish = () => ({ ...view, initialized: initialized || view.requirements.length > 0, localInitialized: initialized,
-        worktrees, warnings, revision, viewRevision: hash(JSON.stringify([stamps, worktrees, warnings])) });
+        ...(reference ? { reference } : {}), worktrees, warnings, revision, viewRevision: hash(JSON.stringify([stamps, worktrees, warnings])) });
     let repo;
     try {
         repo = await members(await (0, promises_1.realpath)(g.root));
@@ -154,6 +156,15 @@ async function repositoryView(g, local, initialized, revision) {
             view.attempts.push(...source.attempts);
             view.deliveries.push(...source.deliveries);
             source.stages.forEach((layer, i) => (view.stages[i] ??= []).push(...layer));
+            if (includeReference && !local.nodes.length && !reference && Array.isArray(source.nodes) && source.nodes.length) {
+                try {
+                    const nodes = (0, execution_1.architecture)(source.nodes);
+                    reference = { key, label: tree.label, nodes };
+                }
+                catch {
+                    warnings.push(`无法展示 ${tree.label} 的分层参考图`);
+                }
+            }
         }
         catch (e) {
             if (e.code !== 'ENOENT')

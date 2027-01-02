@@ -1,6 +1,6 @@
 # Agent Forge · 智能体工坊
 
-**0.21.0** · 你提出需求，Super Agent 组织开发和验证。从主项目或任一 Git 工作树打开工作台，即可查看同仓库各分支的需求、进度和交付证据，不用手动关联。执行与验收仍在来源工作树进行。
+**0.22.0** · 你提出需求，Super Agent 组织开发和验证。从主项目或任一 Git 工作树打开工作台，即可查看同仓库各分支的需求、进度和交付证据，不用手动关联。执行与验收仍在来源工作树进行。
 
 原 Agent Governance 的插件 ID `io.github.tonkic.agent-governance`、工具 `governance` / `governance_ui`、Skill `super-agent` 及项目数据位置保持不变。
 
@@ -8,7 +8,7 @@
 
 1. PI-Desktop 在插件页导入官方 `.piplug` 并审阅权限。Antigravity、Codex、Claude Code 和 Pi 使用 [MCP 与 Skill](llmdoc/hosts/mcp.mdx)。独立的 [Rust/Wasm 预览](llmdoc/hosts/rust-cloud.mdx) 不含工程内核，勿重复安装同 ID 插件。
 2. 在项目对话中说：“用 Super Agent 增加每日任务完成通知，完成后给我测试结果。”主会话读取项目规则、查找知识、拆分必要工作，不要求你维护任务表。
-3. 想看进展再说“打开当前项目工作台”。[工作台](llmdoc/workbench/web-console.mdx) 展示需求、工程 DAG、任务、活跃团队、分层架构、历史证据、Git 和文档。只监听 `127.0.0.1`，不要分享私有链接或转发端口。
+3. 想看进展再说“打开当前项目工作台”。[工作台](llmdoc/workbench/web-console.mdx) 只设项目总览、工程 DAG、项目架构、开发记录、项目文档和 Git。点击总览中的需求查看任务和验收详情。只监听 `127.0.0.1`，不要分享私有链接或转发端口。
 
 ## 自举开发
 

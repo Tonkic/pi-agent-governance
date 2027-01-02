@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.empty = empty;
 exports.projectView = projectView;
+exports.architecture = architecture;
 exports.transition = transition;
 const node_crypto_1 = require("node:crypto");
 const engineering_1 = require("./engineering");

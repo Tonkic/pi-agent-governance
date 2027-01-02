@@ -1,6 +1,6 @@
 // All views consume the same read-only project snapshot. No host session APIs here.
 const superView = (() => {
-  const pages = {overview:'项目总览',requirements:'需求',dag:'工程 DAG','board-section':'任务看板',team:'AI 团队',architecture:'项目架构',history:'开发记录','git-section':'Git','documents-section':'项目文档'};
+  const pages = {overview:'项目总览',dag:'工程 DAG',architecture:'项目架构',history:'开发记录','documents-section':'项目文档','git-section':'Git'};
   const states = {pending:'待开发',ready:'已就绪',reserved:'派发中',running:'执行中',verifying:'待验证',blocked:'被阻塞',unknown:'待核对',failed:'待返工',accepted:'已完成',cancelled:'已取消'};
   const kinds={actual:'现状',target:'目标',candidate:'候选'};
   function el(tag:string,parent:HTMLElement,value='',cls='') {
@@ -13,6 +13,7 @@ const superView = (() => {
   const nav=el('nav',shell,'','sa-nav'), root=el('section',shell,'','sa-page');
   function mount(){
     if(nav.childElementCount)return;
+    nav.setAttribute('aria-label','项目工作台');
     el('b',nav,'Agent Forge','sa-brand').title=t('app');
     for(const [id,label] of Object.entries(pages)) (el('a',nav,label) as HTMLAnchorElement).href='#'+id;
   }
@@ -35,25 +36,49 @@ const superView = (() => {
   function inspect(parent:HTMLElement,t:any,p:any,arch:boolean) {
     const items=arch?p.nodes:p.tasks;
     const side=el('aside',parent,'','sa-inspect');
-    if(!t){el('h3',side,arch?'能力与依赖':'任务书与交付');el('p',side,arch?'选择模块查看跨区依赖、代码与关联工作。':'选择任务查看上下游和每一次执行记录。');return;}
+    if(!t){
+      if(arch){
+        el('h3',side,'业务模块');
+        for(const n of items.filter(n=>n.layer===0))btn(side,n.title,()=>jump('architecture',n.id),'sa-row');
+        el('small',side,'选择节点查看依赖和源码。滚轮缩放，拖动画布。');
+      }else{
+        const req=p.requirements.find(r=>r.id===filter);
+        if(req)requirement(side,req,p);
+        const rows=p.tasks.filter(x=>!filter||x.requirement===filter);
+        el('h3',side,`任务状态 · ${rows.length}`);
+        for(const [status,label] of Object.entries(states)){
+          const group=rows.filter(x=>x.status===status);if(!group.length)continue;
+          const box=el('details',side,'','sa-group') as HTMLDetailsElement;
+          box.open=!['accepted','cancelled'].includes(status);
+          el('summary',box,`${label} · ${group.length}`);
+          for(const row of group)taskRow(box,row,p);
+        }
+      }
+      return;
+    }
     el('h3',side,(t.code?t.code+' · ':'')+t.title);el('p',side,t.description);
     const links=(label:string,rows:any[],where:string)=>{
       if(!rows.length)return;el('small',side,label);
       const group=el('div',side,'','sa-links');
-      for(const row of rows) btn(group,row.code||row.title,()=>{filter='';jump(where,row.id)}).title=row.title;
+      for(const row of rows)btn(group,row.code||row.title,()=>{
+        if(where==='requirement'){filter=row.id;jump('dag');return;}
+        filter='';jump(where,row.id);
+      }).title=row.title;
     };
-    const related=arch?p.tasks.filter(x=>!x.worktree&&x.modules.includes(t.id)): [t];
-    links('关联需求',p.requirements.filter(r=>related.some(x=>x.requirement===r.id)||arch&&!r.worktree&&r.modules.includes(t.id)),'requirements');
+    const matches=(x:any)=>x.worktree===p.reference?.key&&x.modules.includes(t.id);
+    const related=arch?p.tasks.filter(matches):[t];
+    links('关联需求',p.requirements.filter(r=>related.some(x=>x.requirement===r.id)||arch&&matches(r)),'requirement');
     links('全部上游',connected(t.id,items,arch),arch?'architecture':'dag');
     links('全部下游',connected(t.id,items,!arch),arch?'architecture':'dag');
     if(arch){
       line(side,'名词解释',t.term);line(side,'实现状态',kinds[t.kind]);links('工程任务',related,'dag');
-      for(const f of t.files) line(side,f,p.stale?.includes(f)?'来源已变动':p.fingerprints?.[f]??'未核验');
+      for(const f of t.files)line(side,f,p.reference?'参考图来源':p.stale?.includes(f)?'来源已变动':p.sourcesChecked?'已核对':'未核对');
     }else{
       if(p.worktrees?.length>1)line(side,'来源分支',source(p,t));
       line(side,'状态',states[t.status]);line(side,'负责人',t.owner||t.role);line(side,'原因',t.reason||'—');
       line(side,'输入',t.inputs);line(side,'写入范围',t.writes.length?t.writes:'只读');line(side,'技术约束',t.constraints);
-      line(side,'交付物',t.deliverable);line(side,'验收标准',t.criteria);if(!t.worktree)links('关联能力',p.nodes.filter(n=>t.modules.includes(n.id)),'architecture');
+      line(side,'交付物',t.deliverable);line(side,'验收标准',t.criteria);
+      if(t.worktree===p.reference?.key)links('关联能力',p.nodes.filter(n=>t.modules.includes(n.id)),'architecture');
       for(const a of p.attempts.filter(a=>a.task===t.id).reverse()) attempt(side,a);
     }
     btn(side,'查看开发记录',()=>{q=t.code||t.id;jump('history')});
@@ -76,7 +101,11 @@ const superView = (() => {
       const picker=el('select',tools) as HTMLSelectElement;picker.setAttribute('aria-label','需求范围');picker.add(new Option('整个项目',''));
       for(const r of p.requirements) picker.add(new Option(`${r.code} · ${r.title}`,r.id));
       picker.value=filter;picker.onchange=()=>{filter=picker.value;camera=null;selected='';render()};
-    }else btn(tools,'核对源码指纹',()=>void update(true));
+    }else if(p.reference){
+      const badge=el('span',tools,`参考图 · ${p.reference.label}`,'sa-reference');
+      badge.title='当前工作树尚无分层图，正在查看关联工作树的只读记录。';
+      el('small',tools,`${p.nodes.length} 个节点 · 非当前分支基线`);
+    }else if(p.nodes.length)btn(tools,'核对源码指纹',()=>void update(true));
     const grid=el('div',root,'','sa-grid'), viewport=el('div',grid,'','sa-canvas'), stage=el('div',viewport,'','sa-stage');
     const items=arch?p.nodes:tasks;
     const pos=new Map<string,{x:number;y:number}>();let width=0,height=0;
@@ -127,83 +156,141 @@ const superView = (() => {
     inspect(grid,items.find(i=>i.id===selected),p,arch);
     const scale=el('output',tools);
     function apply(){const {x,y,z}=camera;stage.style.transform=`translate(${x}px,${y}px) scale(${z})`;scale.textContent=Math.round(z*100)+'%';}
-    function fit(){const z=Math.min(1,(viewport.clientWidth-24)/Math.max(1,width),(viewport.clientHeight-24)/height);camera={z:Math.max(.08,z),x:12,y:12};apply()}
+    function fit(){const z=Math.min(1,(viewport.clientWidth-24)/Math.max(1,width),(viewport.clientHeight-24)/height);camera={z:Math.max(.08,z),x:Math.max(12,(viewport.clientWidth-width*z)/2),y:Math.max(12,(viewport.clientHeight-height*z)/2)};apply()}
     function zoom(f:number,x=viewport.clientWidth/2,y=viewport.clientHeight/2){const z=Math.max(.08,Math.min(2.5,camera.z*f));camera={x:x-(x-camera.x)*z/camera.z,y:y-(y-camera.y)*z/camera.z,z};apply()}
     btn(tools,'−',()=>zoom(.8));btn(tools,'＋',()=>zoom(1.25));btn(tools,'适应画布',fit);btn(tools,'取消选择',()=>{selected='';render()});
     viewport.onwheel=e=>{e.preventDefault();const r=viewport.getBoundingClientRect();zoom(e.deltaY>0?.9:1.1,e.clientX-r.left,e.clientY-r.top)};
     viewport.onpointerdown=e=>{if((e.target as Element).closest('button'))return;viewport.setPointerCapture(e.pointerId);const ox=e.clientX-camera.x,oy=e.clientY-camera.y;
       viewport.onpointermove=m=>{if(viewport.hasPointerCapture(m.pointerId)){camera.x=m.clientX-ox;camera.y=m.clientY-oy;apply()}}};
     if(camera)apply();else fit();
-    if(arch){const d=el('details',root,'','sa-record');el('summary',d,'源码分析与设计证据');const source=projectSnapshot.architecture;
-      line(d,'分析范围',source?.source);line(d,'分层指纹',p.sourcesChecked?p.stale.join('、')||'已核对，无变动':'未核对');
+    if(arch){const d=el('details',root,'','sa-record');el('summary',d,'当前工作树 · 源码分析与设计证据');const source=projectSnapshot.architecture;
+      line(d,'分析范围',source?.source);if(!p.reference)line(d,'分层指纹',p.sourcesChecked?p.stale.join('、')||'已核对，无变动':'未核对');
       for(const n of source?.nodes||[])line(d,n.title,n.files);for(const edge of source?.edges||[])line(d,edge.from+' → '+edge.to,edge.label);
     }
   }
   function source(p:any,row:any){return p.worktrees?.find(w=>w.key===(row.worktree||'local'))?.label||'';}
+  const liveStates=['reserved','running','unknown'];
+  const problemStates=['failed','blocked','unknown'];
+  const opNames={plan:'建立需求',reserve:'开始任务',bind:'分配任务',report:'提交报告',review:'验收任务',deliver:'交付需求',architecture:'架构分析',replan:'调整计划',cancel:'取消',block:'阻塞',retry:'重试',unknown:'待核对',reconcile:'核对结果',limits:'调整预算'};
+  function taskRow(host:HTMLElement,t:any,p:any){
+    const row=btn(host,t.title,()=>{filter=t.requirement;jump('dag',t.id)},'sa-row');
+    row.dataset.state=t.status;
+    el('small',row,[t.code,states[t.status],t.owner||t.role,t.reason].filter(Boolean).join(' · '));
+    row.title=source(p,t);
+  }
+  function requirement(host:HTMLElement,r:any,p:any){
+    const box=el('details',host,'','sa-group');el('summary',box,'需求详情 · '+r.title);
+    for(const [name,value] of Object.entries({'来源分支':source(p,r),'用户原文':r.request,'摘要':r.summary,'目标':r.goal,'范围':r.scope,'非目标':r.nonGoals,'验收标准':r.criteria,'架构分析':r.analysis}))if(value?.length)line(box,name,value);
+    for(const d of p.deliveries.filter(d=>d.requirement===r.id))line(box,'交付记录',d.summary);
+  }
+  function dashboard(p:any,reqs:any[]){
+    const tasks=p.tasks,done=tasks.filter(t=>t.status==='accepted').length;
+    const delivered=reqs.filter(r=>r.status==='delivered').length;
+    const live=p.attempts.filter(a=>liveStates.includes(a.status));
+    const problems=tasks.filter(t=>problemStates.includes(t.status));
+    const percent=tasks.length?Math.round(done*100/tasks.length):0;
+    const hero=el('section',root,'','af-hero');
+    const meter=el('div',hero,'','af-ring');meter.style.setProperty('--pct',percent+'%');
+    el('strong',meter,tasks.length?`${percent}%`:'—');el('small',meter,'任务验收率');
+    const metrics=el('div',hero,'','af-metrics');
+    for(const [label,value,hint] of [['需求交付',`${delivered} / ${reqs.length}`,'已交付 / 总需求'],['任务验收',`${done} / ${tasks.length}`,'已通过 / 总任务'],['活跃执行',live.length,'主会话与子代理'],['需要关注',problems.length,'阻塞、返工与待核对']] as [string,string|number,string][]){
+      const k=el('div',metrics,'','af-kpi');el('span',k,label);el('strong',k,String(value));el('small',k,hint);
+      if(label==='需要关注'&&problems.length)k.dataset.alert='true';
+    }
+    const grid=el('div',root,'','af-grid');
+    function panel(title:string,cls:string){const section=el('section',grid,'','af-panel '+cls);el('h3',section,title);return section;}
+    const progress=panel('需求进度','af-progress');
+    const heading=el('div',progress,'','af-head');
+    for(const name of ['需求 / 分支','任务验收','状态'])el('small',heading,name);
+    const rows=el('div',progress,'','af-scroll');
+    for(const r of reqs){
+      const group=tasks.filter(t=>t.requirement===r.id),n=group.filter(t=>t.status==='accepted').length;
+      const row=btn(rows,'',()=>{filter=r.id;jump('dag')},'af-req');
+      row.title=`${r.title} · 查看工程 DAG`;
+      const title=el('span',row);el('b',title,r.title);el('small',title,[source(p,r),r.code.split('@')[0]].filter(Boolean).join('  /  '));
+      const bar=el('span',row,'','af-bar');const track=el('progress',bar) as HTMLProgressElement;
+      track.max=group.length||1;track.value=n;track.setAttribute('aria-label',r.title+'验收进度');el('span',bar,`${n}/${group.length}`);
+      const issue=group.some(t=>problemStates.includes(t.status));
+      const badge=el('span',row,issue?'需关注':r.status==='delivered'?'已交付':'进行中','af-status');badge.dataset.state=issue?'blocked':r.status;
+    }
+    if(!reqs.length)el('p',rows,'暂无工程需求');
+    const volume=panel('各分支任务量','af-volume');
+    const groups=new Map<string,number>();
+    for(const t of tasks){const name=source(p,t)||'当前工作区';groups.set(name,(groups.get(name)||0)+1);}
+    const max=Math.max(1,...groups.values());
+    for(const [name,n] of [...groups].sort((a,b)=>b[1]-a[1])){
+      const row=el('div',volume,'','af-branch');el('span',row,name);el('b',row,String(n));
+      const track=el('div',row);el('i',track).style.width=`${n*100/max}%`;
+    }
+    if(!groups.size)el('p',volume,'暂无任务');
+    const activity=panel('执行动态','af-activity');
+    const attention=tasks.filter(t=>[...liveStates,'blocked','failed','verifying'].includes(t.status));
+    for(const t of attention){
+      const item=btn(activity,'',()=>{filter=t.requirement;jump('dag',t.id)},'af-event');
+      item.dataset.state=t.status;
+      el('strong',item,t.title);el('small',item,[states[t.status],t.owner||t.role,t.reason].filter(Boolean).join(' · '));
+    }
+    if(!attention.length){
+      el('small',activity,'当前无执行或待处理任务');
+      for(const d of [...p.deliveries].sort((a,b)=>b.at.localeCompare(a.at)).slice(0,3)){
+        const r=reqs.find(r=>r.id===d.requirement);if(!r)continue;
+        const item=btn(activity,'',()=>{q=d.commit||r.code;jump('history')},'af-event');
+        el('strong',item,r.title);el('small',item,'已交付 · '+new Date(d.at).toLocaleString());
+      }
+    }
+  }
   function render(){
-    const p=projectSnapshot?.engineering;
-    const current=location.hash.slice(1), next=Object.hasOwn(pages,current)?current:'overview';
+    const data=projectSnapshot?.engineering;
+    const p=data?.reference?{...data,nodes:data.reference.nodes}:data;
+    let current=location.hash.slice(1);
+    if(p&&['board-section','team','requirements'].includes(current)){
+      current=current==='board-section'?'dag':'overview';history.replaceState(null,'','#'+current);
+    }
+    const next=Object.hasOwn(pages,current)?current:'overview';
     if(!p){nav.hidden=root.hidden=true;nav.replaceChildren();root.replaceChildren();delete document.documentElement.dataset.super;return;}
     mount();
     if(home!==snapshot.workspace){home=snapshot.workspace;selected=filter=q='';camera=null;epoch++}
-    if(next!==page){camera=null;page=next;}
+    if(next!==page){camera=null;page=next;window.scrollTo(0,0);}
     document.documentElement.dataset.super='on';nav.hidden=false;
     for(const a of nav.querySelectorAll('a')) {if(a.hash==='#'+page)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}
     root.replaceChildren();root.hidden=['git-section','documents-section'].includes(page);
-    text('page-title',pages[page]);if(root.hidden)return;
-    const tasks=p.tasks, reqs=[...p.requirements].sort((a,b)=>Number(a.status==='delivered')-Number(b.status==='delivered'));
-    const shared=p.worktrees?.length>1;
+    text('page-title',pages[page]);root.dataset.page=page;if(root.hidden)return;
+    const tasks=p.tasks,reqs=[...p.requirements].sort((a,b)=>Number(a.status==='delivered')-Number(b.status==='delivered')||b.updated.localeCompare(a.updated));
+    if(page==='overview')el('span',document.getElementById('page-title'),home.split(/[\\/]/).pop(),'af-project');
     for(const warning of p.warnings||[])el('p',root,warning,'sa-sub');
     if(filter&&!reqs.some(r=>r.id===filter)){filter=selected='';camera=null;}
-    const taskRow=(host:HTMLElement,t:any)=>{const row=btn(host,`${t.code}  ${t.title}`,()=>{filter='';jump('dag',t.id)},'sa-row');row.dataset.state=t.status;el('small',row,`${shared?source(p,t)+' · ':''}${states[t.status]} · ${t.owner||t.role} ${t.reason}`)};
     if(page==='dag'||page==='architecture'){
       const ids=new Set(tasks.filter(t=>!filter||t.requirement===filter).map(t=>t.id));
       for(const id of ids)for(const d of tasks.find(t=>t.id===id).deps)ids.add(d);
       graph(p,tasks.filter(t=>ids.has(t.id)),page==='architecture');return;
     }
-    const section=(name:string,host=root)=>{const group=el('section',host,'','sa-box');el('h3',group,name);return group};
-    if(page==='overview'||page==='requirements'){
-      if(page==='overview')el('p',root,home.split(/[\\/]/).pop()+'  /  '+tasks.filter(t=>t.status==='accepted').length+' 项已验收，共 '+tasks.length+' 项','sa-sub');
-      for(const r of reqs){const group=section(`${r.code}　${r.title}`), rows=tasks.filter(t=>t.requirement===r.id);
-        if(shared)line(group,'来源分支',source(p,r));
-        el('p',group,r.summary);const count=rows.filter(t=>t.status==='accepted').length;
-        const progress=el('progress',group) as HTMLProgressElement;progress.max=rows.length;progress.value=count;
-        line(group,r.status==='delivered'?'已交付':'执行计划',`${count} / ${rows.length} 项通过验收`);
-        if(page==='requirements'){
-          line(group,'用户原文 · '+r.source,r.request);line(group,'目标',r.goal);line(group,'范围',r.scope);line(group,'非目标',r.nonGoals);line(group,'验收标准',r.criteria);line(group,'架构分析',r.analysis);
-          for(const t of rows) taskRow(group,t);
-        }
-        btn(group,'查看工程 DAG →',()=>{filter=r.id;jump('dag')});
-        for(const d of p.deliveries.filter(d=>d.requirement===r.id))line(group,'交付记录',`${d.summary} · ${d.evidence} · ${d.commit||''}`);
-      }
-      if(page==='overview'){
-        const columns=el('div',root,'','sa-cards');
-        for(const [title,statuses] of [['运行与验证',['reserved','running','verifying']],['可执行',['ready']],['阻塞与异常',['blocked','unknown','failed']]] as [string,string[]][]){
-          const group=section(title,columns), rows=tasks.filter(t=>statuses.includes(t.status));
-          if(!rows.length)el('p',group,'暂无');for(const t of rows)taskRow(group,t);
-        }
-        line(root,'需要你决定',tasks.filter(t=>t.status==='blocked'&&t.reason.startsWith('决策：')).map(t=>t.reason).join('；')||'暂无');
-      }
-    }else if(page==='board-section'){
-      const board=el('div',root,'','sa-cards');
-      for(const [status,title] of Object.entries(states)) {const rows=tasks.filter(t=>t.status===status);if(!rows.length)continue;const group=section(`${title} · ${rows.length}`,board);for(const t of rows)taskRow(group,t)}
-    }else if(page==='team'){
-      const active=p.attempts.filter(a=>['reserved','running','unknown'].includes(a.status));
-      for(const a of active.reverse()){const t=tasks.find(t=>t.id===a.task),group=section(`${t.role} · ${t.code} ${t.title}`);taskRow(group,t);attempt(group,a)}
-      if(!active.length)el('p',root,'当前没有执行中的任务。');
-      btn(root,'查看历史报告与验收证据 →',()=>{q='';jump('history')});
-    }else if(page==='history'){
+    if(page==='overview')dashboard(p,reqs);
+    else if(page==='history'){
       const input=el('input',root) as HTMLInputElement;input.type='search';input.placeholder='搜索需求、任务、模块、会话、提交或正文';input.value=q;
-      const list=el('div',root);
-      const draw=()=>{list.replaceChildren();const entries=[...p.events,...p.deliveries.map(d=>({...d,op:'deliver',target:reqs.find(r=>r.id===d.requirement)?.code}))];
-        for(const event of entries.sort((a,b)=>b.at.localeCompare(a.at))){const t=tasks.find(t=>t.code===event.target),r=reqs.find(r=>r.id===t?.requirement||r.code===event.target),a=p.attempts.find(a=>a.id===event.attempt);
+      input.setAttribute('aria-label',input.placeholder);
+      const list=el('div',root),more=btn(root,'显示更多记录',()=>{limit+=20;draw()},'af-more');
+      let limit=20;
+      const entries=[...p.events.filter(e=>e.op!=='deliver'),...p.deliveries.map(d=>({...d,op:'deliver',target:reqs.find(r=>r.id===d.requirement)?.code}))].sort((a,b)=>b.at.localeCompare(a.at));
+      const draw=()=>{
+        list.replaceChildren();let matches=0;
+        for(const event of entries){const t=tasks.find(t=>t.code===event.target),r=reqs.find(r=>r.id===t?.requirement||r.code===event.target),a=p.attempts.find(a=>a.id===event.attempt);
           if(!JSON.stringify([event,t,r,a]).toLowerCase().includes(q.toLowerCase()))continue;
-          const d=el('details',list,'','sa-record');el('summary',d,`${new Date(event.at).toLocaleString()}　${event.target} · ${event.op}　${t?.title||r?.title||''}`);
-          if(t)taskRow(d,t);if(r){line(d,'原文',r.request);line(d,'摘要',r.summary);line(d,'分析',r.analysis)}
-          if(event.detail)line(d,'记录',event.detail);if(event.summary)line(d,event.summary,event.evidence);if(a){line(d,'原任务书',a.input);attempt(d,a)}
+          if(++matches>limit)break;
+          const d=el('details',list,'','sa-record');el('summary',d,`${new Date(event.at).toLocaleString()}　${opNames[event.op]||event.op} · ${t?.title||r?.title||event.target}`);
+          if(t)taskRow(d,t,p);if(r)requirement(d,r,p);
+          if(event.detail)line(d,'记录',event.detail);
+          if(event.summary){line(d,'交付摘要',event.summary);line(d,'验证证据',event.evidence);if(event.commit)line(d,'提交',event.commit);}
+          if(a){line(d,'原任务书',a.input);attempt(d,a)}
         }
-        for(const item of p.legacy?.items||[]) if(JSON.stringify(item).toLowerCase().includes(q.toLowerCase())) {const d=el('details',list,'','sa-record');el('summary',d,'旧版归档 · '+item.title);line(d,item.id,item.description);if(item.acceptance)line(d,'历史证据',item.acceptance.evidence)}
-      };input.oninput=()=>{q=input.value;draw()};draw();
+        if(matches<=limit)for(const item of p.legacy?.items||[]){
+          if(!JSON.stringify(item).toLowerCase().includes(q.toLowerCase()))continue;
+          if(++matches>limit)break;
+          const d=el('details',list,'','sa-record');el('summary',d,'旧版归档 · '+item.title);line(d,item.id,item.description);
+          if(item.acceptance)line(d,'历史证据',item.acceptance.evidence);
+        }
+        more.hidden=matches<=limit;
+        if(!list.childElementCount)el('p',list,'没有匹配的开发记录');
+      };input.oninput=()=>{q=input.value;limit=20;draw()};draw();
     }
   }
   async function update(checkSources=false){

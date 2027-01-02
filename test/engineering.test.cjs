@@ -219,3 +219,18 @@ test('repository: independent clone, stale or corrupt peer and detached worktree
     assert.equal(s.requirements[0].title,'good');assert.match(s.worktrees[1].label,/detached/);
   }
 });
+
+test('project view can reference a peer diagram without importing its baseline, local graph wins',async t=>{
+  const {main,add,call,start,data}=await repositoryFixture(t);
+  const a=await add('feature');const plan=await start(a.g,'peer');
+  const node={id:'flow',group:'flow',title:'Peer flow',layer:0,description:'flow',kind:'actual',files:['peer.txt'],deps:[]};
+  await a.g.write('peer.txt','peer');await call(a.g,'architecture',{nodes:[node]},plan.revision);
+  const snap=async()=> (await main.run({action:'project_snapshot',checkSources:true})).engineering;
+  const p=await snap();assert.equal(p.reference.label,'feature');assert.equal(p.reference.nodes[0].title,'Peer flow');
+  assert.deepEqual(p.nodes,[]);assert.deepEqual(p.stale,[]);assert.equal(p.fingerprints,undefined);
+  assert.equal((await call(main)).reference,undefined);await assert.rejects(fs.stat(data),/ENOENT/);
+  const own=await start(main,'primary');await main.write('peer.txt','local');
+  await call(main,'architecture',{nodes:[{...node,title:'Local flow'}]},own.revision);
+  const local=await snap();assert.equal(local.reference,undefined);assert.equal(local.nodes[0].title,'Local flow');
+  assert.equal((await call(a.g)).nodes[0].title,'Peer flow');
+});
