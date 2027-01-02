@@ -6,8 +6,8 @@
   },
   "documents": {
     "architecture.mdx": {
-      "validatedRevision": "90f016505aaecd65820d9acb726ed88e2dfecac7",
-      "verifiedAt": "2027-01-02T10:17:57.354Z"
+      "validatedRevision": "8740adf1fb12d957aef0620f866a4b90128de630",
+      "verifiedAt": "2027-01-02T10:44:58.698Z"
     },
     "collaboration/authority.mdx": {
       "validatedRevision": "90f016505aaecd65820d9acb726ed88e2dfecac7",
@@ -22,20 +22,20 @@
       "verifiedAt": "2027-01-02T10:17:57.354Z"
     },
     "delivery/publishing.mdx": {
-      "validatedRevision": "90f016505aaecd65820d9acb726ed88e2dfecac7",
-      "verifiedAt": "2027-01-02T10:17:57.354Z"
+      "validatedRevision": "8740adf1fb12d957aef0620f866a4b90128de630",
+      "verifiedAt": "2027-01-02T10:44:58.698Z"
     },
     "delivery/releasing.mdx": {
-      "validatedRevision": "90f016505aaecd65820d9acb726ed88e2dfecac7",
-      "verifiedAt": "2027-01-02T10:17:57.354Z"
+      "validatedRevision": "8740adf1fb12d957aef0620f866a4b90128de630",
+      "verifiedAt": "2027-01-02T10:44:58.698Z"
     },
     "engineering/governance.mdx": {
       "validatedRevision": "90f016505aaecd65820d9acb726ed88e2dfecac7",
       "verifiedAt": "2027-01-02T10:17:57.354Z"
     },
     "engineering/super-agent.mdx": {
-      "validatedRevision": "90f016505aaecd65820d9acb726ed88e2dfecac7",
-      "verifiedAt": "2027-01-02T10:17:57.354Z"
+      "validatedRevision": "8740adf1fb12d957aef0620f866a4b90128de630",
+      "verifiedAt": "2027-01-02T10:44:58.698Z"
     },
     "engineering/workflow.mdx": {
       "validatedRevision": "90f016505aaecd65820d9acb726ed88e2dfecac7",
@@ -70,8 +70,8 @@
       "verifiedAt": "2027-01-02T10:17:57.354Z"
     },
     "workbench/web-console.mdx": {
-      "validatedRevision": "90f016505aaecd65820d9acb726ed88e2dfecac7",
-      "verifiedAt": "2027-01-02T10:17:57.354Z"
+      "validatedRevision": "8740adf1fb12d957aef0620f866a4b90128de630",
+      "verifiedAt": "2027-01-02T10:44:58.698Z"
     }
   },
   "convergence": {
